@@ -1,0 +1,29 @@
+# Checks every pull request and every branch. deploy.yml runs it first, too.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches-ignore: [main] # on main, deploy.yml runs these checks
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Tests and types
+        run: npm run check
+      - name: The website builds
+        run: npm run build -w web

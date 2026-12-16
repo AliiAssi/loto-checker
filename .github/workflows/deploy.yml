@@ -1,0 +1,77 @@
+# Every push to main: checks, then the database and API, then the website, then the Android app.
+# The API goes first, so an app update never reaches a phone before the API it needs.
+# To undo a release: git revert the commit and push.
+#
+# Secrets (repository → Settings → Environments → production):
+#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, and the two listed in app.yml
+# The API's own secrets (AI keys, PASSWORD_PEPPER, ADMIN_EMAILS…) stay in Cloudflare: a deployment
+# keeps them, so GitHub never needs them.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time, never cancelled halfway through a database change.
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+env:
+  API_URL: https://ticket-checker-api.ticket-checker-backend.workers.dev
+  WEB_URL: https://loto-checker.ticket-checker-backend.workers.dev
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: check
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ env.WEB_URL }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Build the website
+        run: npm run build -w web
+        env:
+          VITE_API_URL: ${{ env.API_URL }}
+
+      - name: Update the database
+        working-directory: backend
+        run: npx wrangler d1 migrations apply DB --remote
+        env: &cloudflare
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Deploy the API
+        working-directory: backend
+        run: npx wrangler deploy
+        env: *cloudflare
+      - name: The API answers
+        run: curl -fsS --retry 10 --retry-delay 3 --retry-all-errors "$API_URL/health"
+
+      - name: Deploy the website
+        working-directory: web
+        run: npx wrangler deploy
+        env: *cloudflare
+      - name: The website answers
+        run: curl -fsS --retry 10 --retry-delay 3 --retry-all-errors -o /dev/null "$WEB_URL"
+
+  app:
+    needs: deploy
+    uses: ./.github/workflows/app.yml
+    secrets: inherit

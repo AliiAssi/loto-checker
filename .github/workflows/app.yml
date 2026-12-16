@@ -1,0 +1,49 @@
+# The Android app. deploy.yml runs this after the API is live; it sends an update to the phones, or
+# starts a new build when the native code changed (see mobile/scripts/release.mjs).
+# By hand: Actions → Android app → Run workflow, with "new build" to force a build.
+#
+# Secrets (environment "production"):
+#   EXPO_TOKEN            an Expo access token
+#   GOOGLE_SERVICES_JSON  the whole text of mobile/google-services.json
+name: Android app
+
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Start a new build, even if an update would do
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Add the Firebase config (git ignores it)
+        working-directory: mobile
+        run: |
+          printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
+          node -e "JSON.parse(require('fs').readFileSync('google-services.json', 'utf8'))"
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+      - name: Send the update, or start a build
+        working-directory: mobile
+        run: node scripts/release.mjs ${{ inputs.build && '--build' || '' }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          RELEASE_MESSAGE: ${{ github.event.head_commit.message }}

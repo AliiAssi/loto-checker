@@ -1,0 +1,13 @@
+# The website: static files only. The API is a separate Worker (backend/wrangler.toml).
+name = "loto-checker"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[assets]
+directory = "./dist"
+# Every address opens the app, which shows the right page itself.
+not_found_handling = "single-page-application"
+
+# No scheduled jobs here; the empty list also clears any left from an earlier deployment.
+[triggers]
+crons = []

@@ -1,0 +1,16 @@
+{
+  "cli": {
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "production": {
+      "distribution": "internal",
+      "channel": "production",
+      "node": "22.24.0",
+      "android": {
+        "buildType": "apk",
+        "autoIncrement": true
+      }
+    }
+  }
+}

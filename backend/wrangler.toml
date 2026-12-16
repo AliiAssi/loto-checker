@@ -1,0 +1,79 @@
+name = "ticket-checker-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# Cron triggers run in UTC. Must match src/core/crons.ts (a test checks this).
+# The free plan allows 5 cron triggers.
+[triggers]
+crons = ["*/10 16-23 * * *", "0 6 * * *", "30 2 * * *"]
+
+# D1 database. Local development uses Wrangler's local copy.
+[[d1_databases]]
+binding = "DB"
+database_name = "ticket-checker"
+database_id = "b8ff99cc-06ee-4156-ba34-20b100991409"
+migrations_dir = "src/infrastructure/migrations"
+
+# Non-secret settings. Secrets (API keys, ADMIN_TOKEN, ADMIN_EMAILS) go in via
+# `wrangler secret put`, and in .dev.vars for local development only.
+[vars]
+APP_VERSION = "0.1.0"
+# How 7-10 number system lines pay: every winning 6-number combination
+# ("all_combinations") or only the single best one ("best_combination_only").
+# all_combinations matches the 7x price of a 7-number grid, but is unconfirmed officially.
+SYSTEM_PAYOUT = "all_combinations"
+# Zeed: pay only the highest matching tier (false) or every matching tier (true). Unconfirmed.
+ZEED_CUMULATIVE = "false"
+# Fixed Zeed prizes in LBP (the 5-digit prize comes from each draw's results page).
+ZEED_PRIZE_4_LBP = "20000000"
+ZEED_PRIZE_3_LBP = "1600000"
+ZEED_PRIZE_2_LBP = "160000"
+# Approximate LBP per USD, shown only as an approximation.
+USD_RATE = "89500"
+# A ticket's draw number must be within this many draws of the latest known draw.
+DRAW_WINDOW_BEHIND = "60"
+DRAW_WINDOW_AHEAD = "20"
+# Words printed after the serial that we have seen before (comma-separated).
+KNOWN_TICKET_FLAGS = "NON"
+
+# Results pipeline. Each run stays well under the free plan's ~50 subrequests:
+# one draw costs 3 page fetches (+1 Zeed prizes page for the newest draw, +1–2 on a conflict).
+RESULTS_FETCH_TIMEOUT_MS = "15000"
+# With only one results site publishing, store the draw as "not confirmed yet" this long after the draw.
+SINGLE_SOURCE_AFTER_HOURS = "12"
+POLL_MAX_DRAWS_PER_RUN = "3"
+BACKFILL_MAX_PER_REQUEST = "8"
+MAINTENANCE_BACKFILL_PER_RUN = "3"
+MAINTENANCE_BACKFILL_WINDOW = "60"
+DRAW_CHECKS_KEEP_DAYS = "90"
+# Pause between draws when fetching several at once: loto-libanais.com answers a burst of
+# requests with an empty page for about a minute.
+RESULTS_PACING_MS = "2000"
+
+# Ticket reading (vision). The first two healthy models (preferring two different providers)
+# read every ticket; the next one breaks ties. Swap models here, no code change needed, and
+# re-run `npx tsx scripts/eval-vision.ts --variants --consensus` to check accuracy.
+# API keys are secrets: GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY.
+VISION_PROVIDERS = "groq:qwen/qwen3.8-27b,gemini:gemini-3.5-flash-lite,openrouter:nvidia/nemotron-3.5-super-vl:free,gemini:gemini-3.5-flash"
+# Nemotron (the tie-breaker) takes ~20 s; the usual Groq + Gemini pair answers in ~8 s.
+VISION_TIMEOUT_MS = "30000"
+# A failing model is skipped for a while: rate-limited / down / bad key.
+VISION_COOLDOWN_RATE_LIMITED_MIN = "10"
+VISION_COOLDOWN_ERROR_MIN = "3"
+VISION_COOLDOWN_AUTH_MIN = "60"
+# Ticket types with no real photo in the accuracy eval yet (several lines, 7-10 number lines,
+# several draws) always go to the confirm screen. Set to "false" once photos of them pass the eval.
+VISION_UNPROVEN_TYPES_NEED_CONFIRM = "true"
+VISION_MAX_IMAGE_BASE64_CHARS = "6000000"
+
+# Public Web client ID used for Google sign-in on both Android and the web.
+# Secrets: ADMIN_EMAILS, EXPO_ACCESS_TOKEN (optional).
+GOOGLE_CLIENT_IDS = "244050642105-04alv14fljs7c3gu8ph1cggaii3foot6.apps.googleusercontent.com"
+# "open": anyone with a Google account can sign up; "approval": new customers wait for the admin.
+SIGNUP_MODE = "open"
+SCAN_LIMIT_PER_USER_PER_DAY = "30"
+# Everyone's scans per Beirut day. The free AI tiers allow roughly 100 a day (Groq 100/day, OpenRouter 50/day).
+GLOBAL_SCAN_CAP_PER_DAY = "100"
+CLAIM_DEADLINE_MONTHS = "4"
+# Browser origins allowed to call /v1 (the web app): the live site, then local development.
+CORS_ORIGINS = "https://loto-checker.ticket-checker-backend.workers.dev,http://localhost:5173,http://127.0.0.1:5173"

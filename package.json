@@ -1,0 +1,23 @@
+{
+  "name": "ticket-checker",
+  "private": true,
+  "description": "Lebanese Loto ticket checker: backend (Cloudflare Worker), web, mobile",
+  "workspaces": [
+    "backend",
+    "mobile",
+    "web"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "npm run test -w backend",
+    "typecheck": "npm run typecheck -w backend && npm run typecheck -w web",
+    "dev:api": "npm run dev -w backend",
+    "dev:web": "npm run dev -w web",
+    "check": "npm test && npm run typecheck && npm exec -w mobile -- tsc --noEmit"
+  },
+  "overrides": {
+    "typescript": "~6.0.3"
+  }
+}

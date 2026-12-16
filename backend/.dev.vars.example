@@ -1,0 +1,22 @@
+# Copy to .dev.vars for local development (`wrangler dev` reads it). Never commit .dev.vars.
+# In production these are set with `wrangler secret put <NAME>`.
+
+# Protects /admin (at least 16 characters). Generate one with: openssl rand -hex 24
+ADMIN_TOKEN=
+
+# Vision API keys (free tiers).
+# Google AI Studio → https://aistudio.google.com/apikey
+GEMINI_API_KEY=
+# Groq → https://console.groq.com/keys
+GROQ_API_KEY=
+# OpenRouter → https://openrouter.ai/settings/keys
+OPENROUTER_API_KEY=
+
+# Google accounts that get the admin role at sign-in (comma-separated).
+ADMIN_EMAILS=
+# The Google OAuth Web client ID (from Google Cloud console → Credentials).
+GOOGLE_CLIENT_IDS=
+# Local development only: POST /admin/dev/session gives a session without Google sign-in.
+ALLOW_DEV_LOGIN=true
+# Optional: only if "enhanced push security" is turned on in your Expo account.
+# EXPO_ACCESS_TOKEN=

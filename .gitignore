@@ -1,0 +1,30 @@
+# Real ticket photos can be bearer documents (barcode + serial). Keep them out of git.
+# Matches the fixtures folder wherever it lives (now backend/tests/fixtures/tickets/).
+# expected.json stays ignored too: it repeats each ticket's serial.
+**/fixtures/tickets/*
+# Loto photos for testing the apps by hand.
+/test-assets/
+
+# Secrets
+.dev.vars
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.pem
+*.p8
+*.p12
+*.key
+*service-account*.json
+*adminsdk*.json
+# Firebase app config: has an API key. Expo still gets it (see .easignore).
+google-services.json
+
+# Personal tool settings
+.claude/
+
+node_modules/
+.expo/
+dist/
+.wrangler/
