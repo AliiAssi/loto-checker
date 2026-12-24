@@ -10,6 +10,8 @@ It was built for people who find small print and complicated apps hard to use, s
 
 **Website:** https://loto-checker.ticket-checker-backend.workers.dev
 
+![Loto Checker home page: take a photo of a ticket or choose one](docs/images/home.jpg)
+
 ## What's in the repo
 
 | Folder | What it is | Built with |
