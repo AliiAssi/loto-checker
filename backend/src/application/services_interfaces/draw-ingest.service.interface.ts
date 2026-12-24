@@ -1,10 +1,13 @@
 import type { DrawCalendar } from '../../domain/schedule';
 import type { DrawCheckOutcome } from '../../enums/draw-check-outcome';
 import type { DrawStatus } from '../../enums/draw-status';
+import type { RunUsage } from './draw-published-handler.interface';
 
 export interface IngestOptions {
   now: Date;
   calendar: DrawCalendar;
+  /** Shared by the draws of one run. */
+  run?: RunUsage;
 }
 
 export interface IngestOutcome {

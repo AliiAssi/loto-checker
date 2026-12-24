@@ -5,7 +5,6 @@ describe('loadConfig', () => {
   it('uses safe defaults when nothing is set', () => {
     const config = loadConfig({});
     expect(config.rules).toEqual({ systemPayout: 'all_combinations', zeedCumulative: false });
-    expect(config.zeedFixedPrizesLbp).toEqual({ 4: 20_000_000, 3: 1_600_000, 2: 160_000 });
     expect(config.usdRate).toBe(89_500);
     expect(config.validation).toEqual({ windowBehind: 60, windowAhead: 20, maxDrawsPerTicket: 20, knownFlags: ['NON'] });
   });
@@ -15,13 +14,11 @@ describe('loadConfig', () => {
       APP_VERSION: '1.2.3',
       SYSTEM_PAYOUT: 'best_combination_only',
       ZEED_CUMULATIVE: 'true',
-      ZEED_PRIZE_4_LBP: '25000000',
       USD_RATE: '90000',
       KNOWN_TICKET_FLAGS: 'non, oui ,',
     });
     expect(config.appVersion).toBe('1.2.3');
     expect(config.rules).toEqual({ systemPayout: 'best_combination_only', zeedCumulative: true });
-    expect(config.zeedFixedPrizesLbp[4]).toBe(25_000_000);
     expect(config.usdRate).toBe(90_000);
     expect(config.validation.knownFlags).toEqual(['NON', 'OUI']);
   });

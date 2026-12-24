@@ -34,5 +34,6 @@ export interface PushSendResult {
 }
 
 export interface IPushSender {
+  /** One answer per message, in the same order. Never throws: a failed request is a failed answer for each message. */
   send(messages: PushMessage[]): Promise<PushSendResult[]>;
 }

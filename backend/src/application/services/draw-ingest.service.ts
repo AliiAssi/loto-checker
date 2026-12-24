@@ -1,11 +1,13 @@
 import type { Logger } from '../../core/logging';
 import type { ExpectedDraw } from '../../domain/schedule';
 import { drawInstantUtc } from '../../domain/schedule';
+import type { DrawResult, SmallZeedPrizes } from '../../domain/types';
 import { PRIZE_TIERS } from '../../enums/prize-tier';
 import type { DrawCheckOutcome } from '../../enums/draw-check-outcome';
 import type { DrawStatus } from '../../enums/draw-status';
 import type {
   IResultsSource,
+  ISmallZeedPrizesSource,
   ITieBreakerSource,
   IZeedDividendsSource,
   SourceDraw,
@@ -16,7 +18,7 @@ import type {
   IDrawCheckRepository,
   IDrawRepository,
 } from '../../infrastructure/repositories_interfaces/draw.repository.interface';
-import type { IDrawPublishedHandler } from '../services_interfaces/draw-published-handler.interface';
+import type { IDrawPublishedHandler, RunUsage } from '../services_interfaces/draw-published-handler.interface';
 import type {
   IDrawIngestService,
   IngestOptions,
@@ -28,6 +30,7 @@ export interface DrawIngestDeps {
   secondary: IResultsSource;
   tieBreaker: ITieBreakerSource;
   zeedDividends: IZeedDividendsSource;
+  smallZeedPrizes: ISmallZeedPrizesSource;
   draws: IDrawRepository;
   checks: IDrawCheckRepository;
   onPublished: IDrawPublishedHandler;
@@ -78,7 +81,7 @@ function prizeDifferences(a: SourceDraw, b: SourceDraw): string[] {
 export class DrawIngestService implements IDrawIngestService {
   constructor(private readonly d: DrawIngestDeps) {}
 
-  async ingest(drawNumber: number, { now, calendar }: IngestOptions): Promise<IngestOutcome> {
+  async ingest(drawNumber: number, { now, calendar, run }: IngestOptions): Promise<IngestOutcome> {
     const existing = await this.d.draws.get(drawNumber);
     if (existing?.status === 'confirmed') {
       return { drawNumber, outcome: 'already_confirmed', status: 'confirmed' };
@@ -109,7 +112,7 @@ export class DrawIngestService implements IDrawIngestService {
           detail.prizeDifferences = differences;
           this.d.logger.warn('results sites list different prizes; using lebanon-lotto.com', { drawNumber, differences });
         }
-        return this.store(drawNumber, primary.draw, secondary.draw, 'confirmed', existing, detail, now);
+        return this.store(drawNumber, primary.draw, secondary.draw, 'confirmed', existing, detail, now, run);
       }
       // 'incomplete': one site doesn't have Zeed yet. Treat it like a single source for now.
     }
@@ -131,7 +134,7 @@ export class DrawIngestService implements IDrawIngestService {
       return this.record(drawNumber, 'single_source', 'single_source', detail, now);
     }
     const other = single === primary.draw ? secondary.draw : primary.draw;
-    return this.store(drawNumber, single, other, 'single_source', existing, detail, now);
+    return this.store(drawNumber, single, other, 'single_source', existing, detail, now, run);
   }
 
   /** Whether a site's answer can be used: published, on the right date, and not the previous draw again. */
@@ -170,6 +173,7 @@ export class DrawIngestService implements IDrawIngestService {
     existing: StoredDraw | null,
     detail: Record<string, unknown>,
     now: Date,
+    run: RunUsage | undefined,
   ): Promise<IngestOutcome> {
     const nowIso = now.toISOString();
     const zeed = main.zeed ?? other?.zeed;
@@ -180,16 +184,20 @@ export class DrawIngestService implements IDrawIngestService {
       return this.record(drawNumber, 'unpublished', existing?.status ?? 'pending', detail, now);
     }
     const zeedTop = main.zeedTop ?? other?.zeedTop ?? null;
-    const fixed = await this.fixedZeedPrizes(drawNumber, detail);
+    const top = zeedTop?.amountLbp ?? null;
+    const draw: DrawResult = {
+      drawNumber,
+      drawDate,
+      numbers: { main: [...main.main], bonus: main.bonus, zeed },
+      lotoPrizes,
+      zeedPrizes: { 5: top, 4: null, 3: null, 2: null },
+    };
+    // If the smaller prizes can't be read this time, keep what was read for this draw before.
+    const before = existing?.result.numbers.zeed === zeed ? existing.result.zeedPrizes : null;
+    const small = (await this.readSmallZeedPrizes(draw, detail)) ?? before;
 
     const stored: StoredDraw = {
-      result: {
-        drawNumber,
-        drawDate,
-        numbers: { main: [...main.main], bonus: main.bonus, zeed },
-        lotoPrizes,
-        zeedPrizes: { 5: zeedTop?.amountLbp ?? null, 4: fixed?.[4] ?? null, 3: fixed?.[3] ?? null, 2: fixed?.[2] ?? null },
-      },
+      result: { ...draw, zeedPrizes: { ...draw.zeedPrizes, ...small, 5: top } },
       status,
       zeedWinners: zeedTop?.winners ?? null,
       sources: detail.sources as SourceSummary[],
@@ -200,21 +208,30 @@ export class DrawIngestService implements IDrawIngestService {
     await this.d.draws.save(stored);
     const outcome = await this.record(drawNumber, status, status, detail, now);
     this.d.logger.info('draw stored', { drawNumber, status, previousStatus: existing?.status ?? null });
-    await this.d.onPublished.onDrawPublished(stored, existing?.status ?? null, now);
+    await this.d.onPublished.onDrawPublished(stored, existing?.status ?? null, now, run);
     return outcome;
   }
 
-  /** The 4/3/2-digit Zeed prizes, from the Zeed dividends page when it's showing this draw. */
-  private async fixedZeedPrizes(drawNumber: number, detail: Record<string, unknown>) {
+  /**
+   * The 4/3/2-digit Zeed prizes listed for exactly this draw: from the dividends page while it
+   * shows this draw, otherwise from the draw's own page. null when neither has them: customers
+   * then see "amount unknown", never a guess, until the Zeed prize repair reads them.
+   */
+  private async readSmallZeedPrizes(draw: DrawResult, detail: Record<string, unknown>): Promise<SmallZeedPrizes | null> {
     const newest = await this.d.draws.latest();
-    if (newest && newest.result.drawNumber > drawNumber) return null; // the page only shows the latest draw
-    try {
-      const dividends = await this.d.zeedDividends.fetchLatest();
-      if (dividends?.drawNumber === drawNumber) return dividends.fixed;
-    } catch (err) {
-      detail.zeedDividendsError = (err as Error).message;
+    if (!newest || newest.result.drawNumber <= draw.drawNumber) {
+      try {
+        const dividends = await this.d.zeedDividends.fetchLatest();
+        if (dividends?.drawNumber === draw.drawNumber) return dividends.small;
+      } catch (err) {
+        detail.zeedDividendsError = (err as Error).message;
+      }
     }
-    return null; // matching falls back to the configured fixed prizes
+    const page = await this.d.smallZeedPrizes.fetchPrizes(draw);
+    if (page.status === 'published') return page.prizes;
+    detail.smallZeedPrizes = `${page.status}: ${page.reason}`;
+    this.d.logger.warn('4/3/2-digit Zeed prizes not read', { drawNumber: draw.drawNumber, reason: page.reason });
+    return null;
   }
 
   private async conflict(

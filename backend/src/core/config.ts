@@ -26,9 +26,6 @@ export const envSchema = z.object({
   APP_VERSION: z.string().min(1).default('0.0.0'),
   SYSTEM_PAYOUT: z.enum(SYSTEM_PAYOUTS).default('all_combinations'),
   ZEED_CUMULATIVE: z.stringbool().default(false),
-  ZEED_PRIZE_4_LBP: positiveInt(20_000_000),
-  ZEED_PRIZE_3_LBP: positiveInt(1_600_000),
-  ZEED_PRIZE_2_LBP: positiveInt(160_000),
   USD_RATE: z.coerce.number().positive().default(89_500),
   DRAW_WINDOW_BEHIND: nonNegativeInt(60),
   DRAW_WINDOW_AHEAD: nonNegativeInt(20),
@@ -64,7 +61,11 @@ export const envSchema = z.object({
   GLOBAL_SCAN_CAP_PER_DAY: positiveInt(100),
   SESSION_TOUCH_MINUTES: positiveInt(10),
   PUSH_TIMEOUT_MS: positiveInt(10_000),
-  MATCH_MAX_TICKETS_PER_RUN: positiveInt(1_000),
+  /**
+   * Waiting tickets checked per run, for all its draws together; the next runs do the rest. Sized for
+   * the free plan's 10 ms CPU per run: 200 took 3-9 ms on a fast laptop, 400 took 6-13 ms.
+   */
+  MATCH_MAX_TICKETS_PER_RUN: positiveInt(200),
   CLAIM_DEADLINE_MONTHS: positiveInt(4),
   /** Origins allowed to call /v1 from a browser (the web app). */
   CORS_ORIGINS: z.string().default('http://localhost:5173,http://127.0.0.1:5173'),
@@ -92,8 +93,6 @@ export const envSchema = z.object({
 export interface AppConfig {
   appVersion: string;
   rules: RulesConfig;
-  /** Fixed Zeed prizes per winner, used when a draw page doesn't list them. */
-  zeedFixedPrizesLbp: { 4: number; 3: number; 2: number };
   /** LBP per USD, for the approximate USD amount. */
   usdRate: number;
   validation: {
@@ -184,7 +183,6 @@ export function loadConfig(env: Bindings): AppConfig {
   const config: AppConfig = {
     appVersion: v.APP_VERSION,
     rules: { systemPayout: v.SYSTEM_PAYOUT, zeedCumulative: v.ZEED_CUMULATIVE },
-    zeedFixedPrizesLbp: { 4: v.ZEED_PRIZE_4_LBP, 3: v.ZEED_PRIZE_3_LBP, 2: v.ZEED_PRIZE_2_LBP },
     usdRate: v.USD_RATE,
     validation: {
       windowBehind: v.DRAW_WINDOW_BEHIND,

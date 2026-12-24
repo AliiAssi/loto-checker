@@ -12,7 +12,7 @@ import {
   zeedLineAr,
 } from '../../domain/display-ar';
 import { addMonths } from '../../domain/schedule';
-import type { DrawResult, TicketDrawResult, ZeedPrizes } from '../../domain/types';
+import type { TicketDrawResult } from '../../domain/types';
 import { verdictFor } from '../../domain/verdict';
 import type { DrawStatus } from '../../enums/draw-status';
 import { PRIZE_TIERS } from '../../enums/prize-tier';
@@ -25,40 +25,22 @@ export class MatchingService implements IMatchingService {
 
   check(input: CheckTicketInput): CheckTicketOutput {
     const drawStatus: DrawStatus = input.draw?.status ?? 'pending';
-    let result: TicketDrawResult | null = null;
-    let zeedPrizes: ZeedPrizes | null = null;
-    if (input.ticketVerified && input.draw) {
-      const draw = this.withFixedZeedPrizes(input.draw.result);
-      zeedPrizes = draw.zeedPrizes;
-      result = checkTicket({ lines: input.lines, zeed: input.zeed }, draw, this.config.rules);
-    }
+    const result =
+      input.ticketVerified && input.draw
+        ? checkTicket({ lines: input.lines, zeed: input.zeed }, input.draw.result, this.config.rules)
+        : null;
     const verdict = verdictFor({
       ticketVerified: input.ticketVerified,
       drawStatus,
       won: result ? result.won : null,
     });
-    return { verdict, result, display: this.buildDisplay(verdict, input, result, zeedPrizes) };
+    return { verdict, result, display: this.buildDisplay(verdict, input, result) };
   }
 
-  /** The 4/3/2-digit Zeed prizes are fixed; fill them from config when the draw page didn't list them. */
-  private withFixedZeedPrizes(draw: DrawResult): DrawResult {
-    const fixed = this.config.zeedFixedPrizesLbp;
-    const zeedPrizes: ZeedPrizes = {
-      5: draw.zeedPrizes[5],
-      4: draw.zeedPrizes[4] ?? fixed[4],
-      3: draw.zeedPrizes[3] ?? fixed[3],
-      2: draw.zeedPrizes[2] ?? fixed[2],
-    };
-    return { ...draw, zeedPrizes };
-  }
-
-  private buildDisplay(
-    verdict: Verdict,
-    input: CheckTicketInput,
-    result: TicketDrawResult | null,
-    zeedPrizes: ZeedPrizes | null,
-  ): ResultDisplay {
+  /** Amounts are shown only when they were read for this draw; otherwise the text says they're unknown. */
+  private buildDisplay(verdict: Verdict, input: CheckTicketInput, result: TicketDrawResult | null): ResultDisplay {
     const prizes = input.draw?.result.lotoPrizes;
+    const zeedPrizes = input.draw?.result.zeedPrizes;
     const lines: LineDisplay[] = result
       ? result.lines.map((line) => ({
           numbers: line.numbers,

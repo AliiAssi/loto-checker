@@ -11,11 +11,14 @@ import type { Verdict } from '../../enums/verdict';
 import type { TicketResult } from '../../infrastructure/models/ticket.model';
 import type { TicketHeadlineDto } from '../dto/api.dto';
 
+/** What the headline needs from a result, whether stored or just computed. */
+export type DrawOutcome = Pick<TicketResult, 'drawNumber' | 'verdict' | 'won' | 'totalLbp' | 'totalKnown'>;
+
 export interface HeadlineInput {
   verified: boolean;
   /** Every draw the ticket covers. */
   draws: number[];
-  results: TicketResult[];
+  results: DrawOutcome[];
   /** The date of a draw that isn't out yet, when known. */
   dateOf: (drawNumber: number) => string | null;
   usdRate: number;

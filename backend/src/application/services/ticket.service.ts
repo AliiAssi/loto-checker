@@ -10,7 +10,7 @@ import {
 } from '../../domain/display-ar';
 import { type IssueCode, type TicketFields, validateTicket } from '../../domain/validate';
 import { TICKET_PROMPT_VERSION } from '../../infrastructure/clients/vision/prompt';
-import type { Ticket, TicketResult } from '../../infrastructure/models/ticket.model';
+import type { Ticket } from '../../infrastructure/models/ticket.model';
 import type { User } from '../../infrastructure/models/user.model';
 import type {
   ITicketRepository,
@@ -31,7 +31,7 @@ import { AppError, NotFoundError } from '../exceptions';
 import type { IActivityService, ITicketService } from '../services_interfaces/api.services.interface';
 import type { IMatchingService } from '../services_interfaces/matching.service.interface';
 import { loadDrawCalendar } from './draw-calendar.loader';
-import { ticketHeadline } from './ticket-headline';
+import { type DrawOutcome, ticketHeadline } from './ticket-headline';
 
 /** Problems a customer's confirmation can't override; date/flag warnings give way to what they confirmed. */
 const HARD_ISSUES: readonly IssueCode[] = [
@@ -237,7 +237,7 @@ export class TicketService implements ITicketService {
 
   private summary(
     t: Ticket,
-    results: TicketResult[],
+    results: DrawOutcome[],
     dateOf: (drawNumber: number) => string | null = (n) => (n === t.drawFrom ? t.drawDate : null),
   ): TicketSummaryDto {
     const range = drawRange(t, this.d.config.validation.maxDrawsPerTicket);
@@ -272,9 +272,12 @@ export class TicketService implements ITicketService {
     };
   }
 
-  /** The full ticket screen. Displays are rebuilt from the stored draws, so wording fixes apply to old tickets too. */
+  /**
+   * The full ticket screen, rebuilt from the stored draws: wording fixes and corrected prizes
+   * reach old tickets too, and the headline always agrees with the draws below it.
+   */
   private async detail(ticket: Ticket): Promise<TicketDetailDto> {
-    const results = (await this.d.results.forTickets([ticket.id])).get(ticket.id) ?? [];
+    const results: DrawOutcome[] = [];
     const draws: TicketDrawView[] = [];
     if (ticket.status === 'needs_confirm') {
       const out = this.d.matching.check({
@@ -307,6 +310,10 @@ export class TicketService implements ITicketService {
           drawDate,
           draw: stored ? { status: stored.status, result: stored.result } : null,
         });
+        if (out.result) {
+          const { won, totalLbp, totalKnown } = out.result;
+          results.push({ drawNumber, verdict: out.verdict, won, totalLbp: totalKnown ? totalLbp : null, totalKnown });
+        }
         draws.push({
           drawNumber,
           drawDate,

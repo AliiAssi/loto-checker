@@ -2,7 +2,8 @@ import type { ActivityType } from '../../enums/activity-type';
 import type { UserStatus } from '../../enums/user';
 import type { Verdict } from '../../enums/verdict';
 import type { ActivityEntry } from '../models/activity.model';
-import type { Ticket, TicketResult } from '../models/ticket.model';
+import type { StoredDraw } from '../models/draw.model';
+import type { Ticket, TicketResult, UncheckedTicket } from '../models/ticket.model';
 import type { Session, User } from '../models/user.model';
 
 export type UserPatch = Partial<
@@ -51,6 +52,7 @@ export interface ISessionRepository {
   /** Push tokens of active users who have notifications on. */
   pushTokensForUsers(userIds: string[]): Promise<{ userId: string; pushToken: string }[]>;
   clearPushToken(pushToken: string): Promise<void>;
+  clearPushTokens(pushTokens: string[]): Promise<void>;
 }
 
 export interface ITicketRepository {
@@ -62,19 +64,29 @@ export interface ITicketRepository {
   listForUser(userId: string, limit: number, before?: string): Promise<Ticket[]>;
   update(ticket: Ticket): Promise<void>;
   delete(id: string): Promise<void>;
-  /** Verified tickets waiting on a draw within their range. */
-  waitingForDraw(drawNumber: number, limit: number): Promise<Ticket[]>;
+  /** Waiting tickets with no up-to-date result for this stored draw, oldest first; `after` is a cursor. */
+  uncheckedForDraw(drawNumber: number, limit: number, after?: UncheckedTicket): Promise<UncheckedTicket[]>;
 }
 
 export interface ITicketResultRepository {
   upsert(result: TicketResult): Promise<void>;
+  /**
+   * Saves these results of one draw and closes the tickets that are done, all or nothing. Skips a ticket
+   * that was checked, corrected or deleted since it was read. Returns the IDs of the tickets it saved.
+   */
+  saveChecked(draw: StoredDraw, checked: { ticket: UncheckedTicket; result: TicketResult }[]): Promise<string[]>;
   forTickets(ticketIds: string[]): Promise<Map<string, TicketResult[]>>;
   /** The customer was told this verdict (on screen or by push). */
   markNotified(ticketId: string, drawNumber: number, verdict: Verdict, now: string): Promise<void>;
+  /** Stores only what these customers were told (notifiedAt, notifiedVerdict), unless they were checked again since. */
+  updateNotified(results: TicketResult[]): Promise<void>;
   deleteForTicket(ticketId: string): Promise<void>;
-  /** Results computed from a single-source draw (to take back if that draw is withdrawn). */
-  provisionalForDraw(drawNumber: number): Promise<TicketResult[]>;
+  /** Who has a result from a single-source draw (to take back if that draw is withdrawn), and what they were told. */
+  provisionalForDraw(drawNumber: number): Promise<{ ticketId: string; userId: string; notifiedVerdict: Verdict | null }[]>;
   deleteProvisionalForDraw(drawNumber: number): Promise<void>;
+  winsForDraw(drawNumber: number): Promise<TicketResult[]>;
+  /** Changes only the amounts, and only of results not checked again or deleted since they were read. */
+  updateAmounts(results: TicketResult[]): Promise<void>;
 }
 
 export interface IUsageRepository {
@@ -88,7 +100,7 @@ export interface IUsageRepository {
 }
 
 export interface IActivityRepository {
-  add(entry: ActivityEntry): Promise<void>;
+  add(entries: ActivityEntry[]): Promise<void>;
   /** Newest first; `beforeId` is a cursor. */
   list(options: { limit: number; beforeId?: number; type?: ActivityType; userId?: string }): Promise<ActivityEntry[]>;
 }

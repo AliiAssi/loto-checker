@@ -28,3 +28,10 @@ node_modules/
 .expo/
 dist/
 .wrangler/
+
+# Python (predictor/)
+.venv/
+__pycache__/
+.pytest_cache/
+# Past draws, downloaded by predictor/collect.py. The winner counts have no licence: keep them off GitHub.
+predictor/data/

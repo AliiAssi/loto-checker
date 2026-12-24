@@ -9,9 +9,6 @@ export interface Bindings {
   APP_VERSION?: string;
   SYSTEM_PAYOUT?: string;
   ZEED_CUMULATIVE?: string;
-  ZEED_PRIZE_4_LBP?: string;
-  ZEED_PRIZE_3_LBP?: string;
-  ZEED_PRIZE_2_LBP?: string;
   USD_RATE?: string;
   DRAW_WINDOW_BEHIND?: string;
   DRAW_WINDOW_AHEAD?: string;

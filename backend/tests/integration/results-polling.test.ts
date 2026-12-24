@@ -101,6 +101,7 @@ describe('pacing', () => {
       calendar: container.resolve('drawCalendarRepository'),
       checks: container.resolve('drawCheckRepository'),
       index: container.resolve('drawsIndexSource'),
+      onPublished: container.resolve('drawPublishedHandler'),
       config: { ...container.resolve('config').results, pacingMs: 2000 },
       logger: container.resolve('logger'),
       sleep: async (ms) => {

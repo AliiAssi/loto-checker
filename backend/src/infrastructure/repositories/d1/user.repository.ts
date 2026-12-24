@@ -12,6 +12,7 @@ import type {
   IUserRepository,
   UserPatch,
 } from '../../repositories_interfaces/api.repository.interface';
+import { IN_LIST } from './sql';
 
 const BOOLEAN_COLUMNS = new Set<keyof UserPatch>(['notify', 'emailVerified']);
 
@@ -150,14 +151,22 @@ export class D1SessionRepository implements ISessionRepository {
       .prepare(
         `SELECT s.user_id, s.push_token FROM sessions s JOIN users u ON u.id = s.user_id
          WHERE s.push_token IS NOT NULL AND u.notify = 1 AND u.status = 'active'
-           AND s.user_id IN (${userIds.map(() => '?').join(', ')})`,
+           AND s.user_id ${IN_LIST}`,
       )
-      .bind(...userIds)
+      .bind(JSON.stringify(userIds))
       .all<{ user_id: string; push_token: string }>();
     return results.map((r) => ({ userId: r.user_id, pushToken: r.push_token }));
   }
 
-  async clearPushToken(pushToken: string): Promise<void> {
-    await this.db.prepare('UPDATE sessions SET push_token = NULL WHERE push_token = ?').bind(pushToken).run();
+  clearPushToken(pushToken: string): Promise<void> {
+    return this.clearPushTokens([pushToken]);
+  }
+
+  async clearPushTokens(pushTokens: string[]): Promise<void> {
+    if (pushTokens.length === 0) return;
+    await this.db
+      .prepare(`UPDATE sessions SET push_token = NULL WHERE push_token ${IN_LIST}`)
+      .bind(JSON.stringify(pushTokens))
+      .run();
   }
 }

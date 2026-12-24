@@ -3,12 +3,14 @@ import type { IDrawPublishedHandler } from '../application/services_interfaces/d
 import type { IMatchingService } from '../application/services_interfaces/matching.service.interface';
 import type { IResultsPollingService } from '../application/services_interfaces/results-polling.service.interface';
 import type { IVisionConsensusService } from '../application/services_interfaces/vision-consensus.service.interface';
+import type { IZeedPrizeRepairService } from '../application/services_interfaces/zeed-prize-repair.service.interface';
 import type {
   IAccountService,
   IActivityService,
   IAdminService,
   IAuthService,
   INotificationService,
+  IPickService,
   IScanService,
   ITicketService,
 } from '../application/services_interfaces/api.services.interface';
@@ -20,6 +22,7 @@ import type {
 import type {
   IDrawsIndexSource,
   IResultsSource,
+  ISmallZeedPrizesSource,
   ITieBreakerSource,
   IZeedDividendsSource,
 } from '../infrastructure/clients_interfaces/results-source.interface';
@@ -60,6 +63,7 @@ export interface Registry {
   secondarySource: IResultsSource;
   tieBreakerSource: ITieBreakerSource;
   zeedDividendsSource: IZeedDividendsSource;
+  smallZeedPrizesSource: ISmallZeedPrizesSource;
   drawsIndexSource: IDrawsIndexSource;
 
   // Other outside services
@@ -88,6 +92,7 @@ export interface Registry {
   drawPublishedHandler: IDrawPublishedHandler;
   drawIngestService: IDrawIngestService;
   resultsPollingService: IResultsPollingService;
+  zeedPrizeRepairService: IZeedPrizeRepairService;
   visionConsensusService: IVisionConsensusService;
   activityService: IActivityService;
   authService: IAuthService;
@@ -95,6 +100,7 @@ export interface Registry {
   ticketService: ITicketService;
   scanService: IScanService;
   notificationService: INotificationService;
+  pickService: IPickService;
   adminService: IAdminService;
 }
 

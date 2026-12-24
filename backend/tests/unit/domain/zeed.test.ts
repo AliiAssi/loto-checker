@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { checkZeed, isValidZeed, trailingDigitsMatched, zeedTiersPaid } from '../../../src/domain/zeed';
-import { FIXED_ZEED } from '../../helpers/draws';
+import { DRAW_2473, DRAW_2474, withoutSmallZeed } from '../../helpers/draws';
 
-const PRIZES = { 5: 542_828_423, ...FIXED_ZEED };
+const PRIZES = DRAW_2473.zeedPrizes;
 
 describe('Zeed suffix matching', () => {
   it.each([
@@ -41,14 +41,21 @@ describe('checkZeed', () => {
     const r = checkZeed('11342', '67342', PRIZES, false);
     expect(r.matchedDigits).toBe(3);
     expect(r.tiersPaid).toEqual([3]);
-    expect(r.amountLbp).toBe(1_600_000);
+    expect(r.amountLbp).toBe(800_000);
     expect(r.amountKnown).toBe(true);
+  });
+
+  it.each([
+    ['2473, half level', DRAW_2473, ['17342', '11342', '11142'], [10_000_000, 800_000, 80_000]],
+    ['2474, full level', DRAW_2474, ['19225', '11225', '11125'], [20_000_000, 1_600_000, 160_000]],
+  ])('pays what the draw itself lists for the last 4, 3 and 2 digits (%s)', (_, draw, tickets, expected) => {
+    expect(tickets.map((t) => checkZeed(t, draw.numbers.zeed, draw.zeedPrizes, false).amountLbp)).toEqual(expected);
   });
 
   it('adds up the tiers when the cumulative option is on', () => {
     const r = checkZeed('17342', '67342', PRIZES, true);
     expect(r.tiersPaid).toEqual([4, 3, 2]);
-    expect(r.amountLbp).toBe(20_000_000 + 1_600_000 + 160_000);
+    expect(r.amountLbp).toBe(10_000_000 + 800_000 + 80_000);
   });
 
   it('the 5-digit prize comes from the draw page', () => {
@@ -59,6 +66,15 @@ describe('checkZeed', () => {
     const r = checkZeed('67342', '67342', { ...PRIZES, 5: null }, false);
     expect(r.tiersPaid).toEqual([5]);
     expect(r.amountKnown).toBe(false);
+  });
+
+  it.each([
+    ['17342', 4],
+    ['11342', 3],
+    ['11142', 2],
+  ])('a win on %s (last %i digits) has an unknown amount when it was not read for the draw', (ticket, tier) => {
+    const r = checkZeed(ticket, '67342', withoutSmallZeed(DRAW_2473).zeedPrizes, false);
+    expect(r).toMatchObject({ tiersPaid: [tier], amountLbp: 0, amountKnown: false });
   });
 
   it('no match pays nothing', () => {

@@ -1,4 +1,3 @@
-import type { AppConfig } from '../../core/config';
 import { TIER_LABEL_AR, ZEED_TIER_LABEL_AR, formatLbp } from '../../domain/display-ar';
 import { PRIZE_TIERS, type PrizeTier } from '../../enums/prize-tier';
 import { ZEED_TIERS, type ZeedTier } from '../../enums/zeed-tier';
@@ -16,6 +15,7 @@ export interface DrawPrizeRow {
 export interface ZeedPrizeRow {
   tier: ZeedTier;
   label: string;
+  /** null when nobody won the 5-digit prize, or when this draw's amount couldn't be read. */
   amountLbp: number | null;
   amount: string | null;
 }
@@ -40,10 +40,8 @@ export const STATUS_LABEL_AR: Record<StoredDraw['status'], string> = {
   single_source: 'نتيجة غير مؤكدة بعد',
 };
 
-export function toDrawResponse(draw: StoredDraw, config: AppConfig): DrawResponse {
+export function toDrawResponse(draw: StoredDraw): DrawResponse {
   const r = draw.result;
-  const zeedAmount = (tier: ZeedTier): number | null =>
-    r.zeedPrizes[tier] ?? (tier === 5 ? null : config.zeedFixedPrizesLbp[tier]);
   return {
     drawNumber: r.drawNumber,
     drawDate: r.drawDate,
@@ -57,7 +55,7 @@ export function toDrawResponse(draw: StoredDraw, config: AppConfig): DrawRespons
       return { tier, label: TIER_LABEL_AR[tier], winners, amountLbp, amount: amountLbp ? formatLbp(amountLbp) : null };
     }),
     zeedPrizes: ZEED_TIERS.map((tier) => {
-      const amountLbp = zeedAmount(tier);
+      const amountLbp = r.zeedPrizes[tier];
       return { tier, label: ZEED_TIER_LABEL_AR[tier], amountLbp, amount: amountLbp ? formatLbp(amountLbp) : null };
     }),
     zeedWinners: draw.zeedWinners,

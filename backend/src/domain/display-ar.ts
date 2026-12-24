@@ -1,3 +1,4 @@
+import type { DrawOutlook } from '../enums/draw-outlook';
 import type { PrizeTier } from '../enums/prize-tier';
 import type { TicketStatus } from '../enums/ticket-status';
 import type { Verdict } from '../enums/verdict';
@@ -176,6 +177,31 @@ export const LIMIT_AR = {
 export function claimDeadlineAr(date: string): string {
   const [year] = date.split('-');
   return `آخر مهلة لقبض الجائزة تقريباً ${formatDayMonth(date)}/${year} (غير مؤكد)`;
+}
+
+const DRAW_OUTLOOK_AR: Record<DrawOutlook, string> = {
+  weak: 'سحب ضعيف، الأحسن تنطر جايزة أكبر',
+  usual: 'سحب عادي',
+  good: 'سحب منيح، جايزته الكبيرة عالية',
+};
+
+/**
+ * The admins' push with the predictor's numbers: ones that few people play. They win as often as any others, and it
+ * must never sound otherwise. What changes is how many people share the prize, and how big the jackpot is.
+ */
+export function pickPushAr(
+  pick: { drawNumber: number; main: readonly number[]; outlook?: { level: DrawOutlook; paysBack: number } | undefined },
+  matchedLastTime: number | null,
+): { title: string; body: string } {
+  const { outlook } = pick;
+  const draw = outlook
+    ? `${DRAW_OUTLOOK_AR[outlook.level]}: بالمعدّل بيرجع ${outlook.paysBack} ليرة من كل 100 بعد الضريبة.\n`
+    : '';
+  const last = matchedLastTime === null ? '' : `المرة الماضية: ${matchedLastTime} من 6 صح. `;
+  return {
+    title: `أرقام مقترحة لسحب ${pick.drawNumber}`,
+    body: `${pick.main.join(' ')}\n${draw}${last}قلال اللي بيلعبوا هالأرقام: الحظ نفسه متل أي ورقة، بس إذا ربحت بتتقاسم الجايزة مع ناس أقل.`,
+  };
 }
 
 /** Push notification text, or null when no notification should be sent. */

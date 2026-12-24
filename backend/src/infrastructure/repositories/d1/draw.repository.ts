@@ -1,4 +1,5 @@
 import type { DrawEntry } from '../../../domain/schedule';
+import type { ZeedPrizes } from '../../../domain/types';
 import type { DrawCheckOutcome } from '../../../enums/draw-check-outcome';
 import type { DrawCheck, DrawCheckRow, DrawRow, StoredDraw, StoredDrawStatus } from '../../models/draw.model';
 import type {
@@ -6,6 +7,7 @@ import type {
   IDrawCheckRepository,
   IDrawRepository,
 } from '../../repositories_interfaces/draw.repository.interface';
+import { UNCHECKED_TICKETS } from './sql';
 
 function toStoredDraw(row: DrawRow): StoredDraw {
   return {
@@ -55,6 +57,17 @@ export class D1DrawRepository implements IDrawRepository {
     return results.map((r) => r.draw_number);
   }
 
+  async withUncheckedTickets(limit: number): Promise<StoredDraw[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT * FROM draws WHERE draw_number IN (SELECT d.draw_number FROM ${UNCHECKED_TICKETS})
+         ORDER BY draw_number DESC LIMIT ?`,
+      )
+      .bind(limit)
+      .all<DrawRow>();
+    return results.map(toStoredDraw);
+  }
+
   async save(draw: StoredDraw): Promise<void> {
     const r = draw.result;
     await this.db
@@ -84,6 +97,13 @@ export class D1DrawRepository implements IDrawRepository {
         draw.fetchedAt,
         draw.confirmedAt,
       )
+      .run();
+  }
+
+  async setZeedPrizes(drawNumber: number, prizes: ZeedPrizes): Promise<void> {
+    await this.db
+      .prepare('UPDATE draws SET zeed_prizes_json = ? WHERE draw_number = ?')
+      .bind(JSON.stringify(prizes), drawNumber)
       .run();
   }
 

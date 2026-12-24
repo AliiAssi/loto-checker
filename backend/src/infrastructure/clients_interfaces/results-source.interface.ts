@@ -1,5 +1,5 @@
 import type { DrawEntry } from '../../domain/schedule';
-import type { LotoPrizes } from '../../domain/types';
+import type { DrawResult, LotoPrizes, SmallZeedPrizes } from '../../domain/types';
 
 export const SOURCE_NAMES = ['lebanon-lotto', 'loto-libanais', 'lotteryguru'] as const;
 export type SourceName = (typeof SOURCE_NAMES)[number];
@@ -34,16 +34,29 @@ export interface IResultsSource {
   fetchDraw(drawNumber: number): Promise<SourceResult>;
 }
 
-/** The latest Zeed prizes page on lebanon-lotto.com: the only place listing the 4/3/2-digit prizes. */
+/** The Zeed prizes page on lebanon-lotto.com. It only shows the latest draw. */
 export interface ZeedDividends {
   drawNumber: number;
   drawDate: string;
   top: { amountLbp: number | null; winners: number };
-  fixed: { 4: number; 3: number; 2: number };
+  small: SmallZeedPrizes;
 }
 
 export interface IZeedDividendsSource {
   fetchLatest(): Promise<ZeedDividends | null>;
+}
+
+export type SmallZeedPrizesResult =
+  | { status: 'published'; prizes: SmallZeedPrizes }
+  /** The site doesn't list this draw's amounts (yet). */
+  | { status: 'unpublished'; reason: string }
+  /** The page isn't for the draw we know, or its layout changed, or the fetch failed. */
+  | { status: 'invalid'; reason: string };
+
+/** A site that lists the 4/3/2-digit Zeed prizes of any draw, past ones included. */
+export interface ISmallZeedPrizesSource {
+  /** `draw` is the draw as we know it: the page must show the same one. */
+  fetchPrizes(draw: DrawResult): Promise<SmallZeedPrizesResult>;
 }
 
 /** The draws index: draw number ↔ date for a whole year (no numbers). */

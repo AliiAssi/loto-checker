@@ -1,10 +1,11 @@
-import type { DrawResult, ZeedPrizes } from '../../src/domain/types';
+import type { DrawResult, SmallZeedPrizes } from '../../src/domain/types';
 
 // Known-good results (cross-checked on both results sites).
 // T1 had no winner in either draw, so its per-winner amount is unknown (null).
 
-/** Fixed 4/3/2-digit Zeed prizes, as in config. */
-export const FIXED_ZEED: Omit<ZeedPrizes, 5> = { 4: 20_000_000, 3: 1_600_000, 2: 160_000 };
+// In 2026 the 4/3/2-digit Zeed prizes came at two levels, depending on the draw.
+export const FULL_ZEED: SmallZeedPrizes = { 4: 20_000_000, 3: 1_600_000, 2: 160_000 };
+export const HALF_ZEED: SmallZeedPrizes = { 4: 10_000_000, 3: 800_000, 2: 80_000 };
 
 export const DRAW_2473: DrawResult = {
   drawNumber: 2473,
@@ -17,7 +18,7 @@ export const DRAW_2473: DrawResult = {
     T4: { amountLbp: 2_244_605, winners: 1_508 },
     T5: { amountLbp: 400_000, winners: 21_728 },
   },
-  zeedPrizes: { 5: 542_828_423, ...FIXED_ZEED },
+  zeedPrizes: { 5: 542_828_423, ...HALF_ZEED },
 };
 
 export const DRAW_2474: DrawResult = {
@@ -31,11 +32,11 @@ export const DRAW_2474: DrawResult = {
     T4: { amountLbp: 2_678_200, winners: 1_324 },
     T5: { amountLbp: 400_000, winners: 21_178 },
   },
-  zeedPrizes: { 5: 533_333_333, ...FIXED_ZEED },
+  zeedPrizes: { 5: 533_333_333, ...FULL_ZEED },
 };
 
-/** The draw-page version: only the 5-digit Zeed prize, 4/3/2 come from config. */
-export function withoutFixedZeed(draw: DrawResult): DrawResult {
+/** The draw as stored when its 4/3/2-digit Zeed prizes couldn't be read. */
+export function withoutSmallZeed(draw: DrawResult): DrawResult {
   return { ...draw, zeedPrizes: { 5: draw.zeedPrizes[5], 4: null, 3: null, 2: null } };
 }
 

@@ -3,7 +3,7 @@ import type { PrizeAmount } from '../../../domain/types';
 import type { PrizeTier } from '../../../enums/prize-tier';
 import type { SourceResult, ZeedDividends } from '../../clients_interfaces/results-source.interface';
 import { findTables, firstCaptures, parseGroupedInt, tableRows, textOf } from './html';
-import { ballsProblem, completePrizes, prizeAmount, tierFromCounts } from './parse-common';
+import { ballsProblem, completePrizes, prizeAmount, smallZeedPrizes, tierFromCounts } from './parse-common';
 
 // lebanon-lotto.com draw page: /lebanese-loto-results/draw-number/{N}.php
 //
@@ -90,9 +90,10 @@ export function parseLebanonLottoDrawPage(html: string, drawNumber: number): Sou
   };
 }
 
-// /zeed/index.php: the latest draw's Zeed dividends, the only page that lists the
-// 4/3/2-digit prizes: [winners, "Persons each won", "", "LBP 533,333,333"], then three
-// rows with only "LBP 20,000,000", "LBP 1,600,000", "LBP 160,000".
+// /zeed/index.php: the latest draw's Zeed dividends, the only page of this site that lists the
+// 4/3/2-digit prizes: [winners, "Persons each won", "", "LBP 533,333,333"], then three rows with
+// only an amount, such as "LBP 20,000,000", "LBP 1,600,000", "LBP 160,000". Until the draw's
+// amounts are out, each row says "Not Yet Released!!".
 export function parseLebanonLottoZeedIndex(html: string): ZeedDividends | null {
   for (const table of findTables(html, 'bordereddetails')) {
     const rows = tableRows(table);
@@ -102,14 +103,13 @@ export function parseLebanonLottoZeedIndex(html: string): ZeedDividends | null {
     const amounts = amountRows.map((r) => parseGroupedInt(/LBP ([\d,]+)/.exec(r.join(' '))?.[1] ?? ''));
     const winners = parseGroupedInt(amountRows[0]?.[0] ?? '') ?? (/No Win/i.test(amountRows[0]?.join(' ') ?? '') ? 0 : null);
     const [top, four, three, two] = amounts;
-    if (amounts.length < 4 || top == null || four == null || three == null || two == null || winners === null) {
-      return null;
-    }
+    const small = smallZeedPrizes(four, three, two);
+    if (top == null || !small || winners === null) return null;
     return {
       drawNumber: Number(head[1]),
       drawDate: head[2] ?? '',
       top: { amountLbp: winners > 0 ? top : null, winners },
-      fixed: { 4: four, 3: three, 2: two },
+      small,
     };
   }
   return null;

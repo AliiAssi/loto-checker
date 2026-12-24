@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { checkTicket } from '../../../src/domain/check-ticket';
 import type { RulesConfig } from '../../../src/domain/types';
 import { verdictFor } from '../../../src/domain/verdict';
-import { DRAW_2473, DRAW_2474, GOLDEN_TICKET } from '../../helpers/draws';
+import { DRAW_2473, DRAW_2474, GOLDEN_TICKET, withoutSmallZeed } from '../../helpers/draws';
 
 const RULES: RulesConfig = { systemPayout: 'all_combinations', zeedCumulative: false };
 
@@ -25,7 +25,7 @@ describe('checkTicket', () => {
           [4, 11, 20, 1, 2, 3], // 3 → T5
           [1, 2, 3, 5, 6, 7], // nothing
         ],
-        zeed: '99342', // last 3 digits of 67342 → 1,600,000
+        zeed: '99342', // last 3 digits of 67342 → 800,000
       },
       DRAW_2473,
       RULES,
@@ -33,8 +33,8 @@ describe('checkTicket', () => {
     expect(r.lines.map((l) => l.bestTier)).toEqual(['T2', 'T5', null]);
     expect(r.tierCounts).toEqual({ T1: 0, T2: 1, T3: 0, T4: 0, T5: 1 });
     expect(r.lotoAmountLbp).toBe(6_540_688_000 + 400_000);
-    expect(r.zeed?.amountLbp).toBe(1_600_000);
-    expect(r.totalLbp).toBe(6_540_688_000 + 400_000 + 1_600_000);
+    expect(r.zeed?.amountLbp).toBe(800_000);
+    expect(r.totalLbp).toBe(6_540_688_000 + 400_000 + 800_000);
     expect(r.won).toBe(true);
     expect(r.totalKnown).toBe(true);
   });
@@ -43,7 +43,14 @@ describe('checkTicket', () => {
     const r = checkTicket({ lines: [[1, 2, 3, 5, 6, 7]], zeed: '00042' }, DRAW_2473, RULES);
     expect(r.won).toBe(true);
     expect(r.zeed?.tiersPaid).toEqual([2]);
-    expect(r.totalLbp).toBe(160_000);
+    expect(r.totalLbp).toBe(80_000);
+  });
+
+  it('a Zeed win whose amount was not read is a win with an unknown total', () => {
+    const r = checkTicket({ lines: [[4, 11, 20, 1, 2, 3]], zeed: '00042' }, withoutSmallZeed(DRAW_2473), RULES);
+    expect(r.won).toBe(true);
+    expect(r.lotoAmountLbp).toBe(400_000);
+    expect(r.totalKnown).toBe(false);
   });
 
   it('a jackpot with no listed amount is a win with an unknown total, never 0', () => {

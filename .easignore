@@ -30,8 +30,14 @@ node_modules/
 dist/
 .wrangler/
 
+# Python (predictor/)
+.venv/
+__pycache__/
+.pytest_cache/
+
 # Not needed for the app build.
 .git/
+predictor/
 mobile/android
 mobile/ios
 expo-env.d.ts

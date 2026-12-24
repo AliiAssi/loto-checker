@@ -1,0 +1,45 @@
+game,model,draws tested,matched per ticket,blind luck,small wins %,best of 10 blind pickers does as well %,knows more than equal odds %
+Loto,Most drawn so far,2167,0.893,0.857,3.55,17.5,
+Loto,Least drawn so far,2167,0.86,0.857,3.18,99.7,
+Loto,Hot in the last 50,2167,0.88,0.857,3.0,60.2,
+Loto,Most overdue,2167,0.848,0.857,2.54,100.0,
+Loto,Follows the last draw,2167,0.874,0.857,3.32,82.0,
+Loto,Logistic regression,2167,0.854,0.857,2.77,100.0,-0.04
+Loto,Random forest,2167,0.861,0.857,2.81,99.5,-0.04
+Loto,Boosted trees,2167,0.891,0.857,3.05,23.3,-0.02
+Loto,Neural network,2167,0.862,0.857,3.18,99.3,-0.02
+Loto,"Neural network, raw draws",2167,0.856,0.857,3.14,99.9,-0.37
+Loto,Random pick,2167,0.84,0.857,2.77,100.0,
+Zeed,Most drawn so far,1206,0.51,0.5,1.41,97.3,
+Zeed,Least drawn so far,1206,0.488,0.5,1.08,100.0,
+Zeed,Hot in the last 50,1206,0.468,0.5,1.08,100.0,
+Zeed,Most overdue,1206,0.499,0.5,1.24,99.9,
+Zeed,Follows the last draw,1206,0.52,0.5,1.0,80.6,
+Zeed,Logistic regression,1206,0.499,0.5,0.83,99.9,-0.05
+Zeed,Random forest,1206,0.502,0.5,1.16,99.8,-0.09
+Zeed,Boosted trees,1206,0.518,0.5,1.24,84.9,-0.07
+Zeed,Neural network,1206,0.507,0.5,0.66,98.6,-0.04
+Zeed,"Neural network, raw draws",1206,0.511,0.5,1.33,96.7,-0.65
+Zeed,Random pick,1206,0.513,0.5,1.16,94.1,
+Made-up fair lottery,Most drawn so far,2167,0.834,0.857,3.09,100.0,
+Made-up fair lottery,Least drawn so far,2167,0.823,0.857,2.08,100.0,
+Made-up fair lottery,Hot in the last 50,2167,0.848,0.857,2.63,100.0,
+Made-up fair lottery,Most overdue,2167,0.862,0.857,2.95,99.3,
+Made-up fair lottery,Follows the last draw,2167,0.875,0.857,3.6,80.6,
+Made-up fair lottery,Logistic regression,2167,0.881,0.857,2.86,58.4,-0.04
+Made-up fair lottery,Random forest,2167,0.86,0.857,2.22,99.7,-0.07
+Made-up fair lottery,Boosted trees,2167,0.833,0.857,2.68,100.0,-0.08
+Made-up fair lottery,Neural network,2167,0.876,0.857,3.0,76.0,-0.02
+Made-up fair lottery,"Neural network, raw draws",2167,0.853,0.857,2.68,100.0,-0.57
+Made-up fair lottery,Random pick,2167,0.898,0.857,3.37,8.6,
+Made-up rigged lottery,Most drawn so far,2167,0.985,0.857,4.2,0.0,
+Made-up rigged lottery,Least drawn so far,2167,0.814,0.857,2.03,100.0,
+Made-up rigged lottery,Hot in the last 50,2167,0.871,0.857,2.72,90.1,
+Made-up rigged lottery,Most overdue,2167,0.849,0.857,2.86,100.0,
+Made-up rigged lottery,Follows the last draw,2167,0.961,0.857,4.06,0.0,
+Made-up rigged lottery,Logistic regression,2167,0.967,0.857,4.15,0.0,0.03
+Made-up rigged lottery,Random forest,2167,0.955,0.857,4.2,0.0,-0.01
+Made-up rigged lottery,Boosted trees,2167,0.952,0.857,3.74,0.0,0.01
+Made-up rigged lottery,Neural network,2167,0.956,0.857,4.29,0.0,-0.02
+Made-up rigged lottery,"Neural network, raw draws",2167,0.946,0.857,3.51,0.0,-0.41
+Made-up rigged lottery,Random pick,2167,0.896,0.857,3.51,11.2,

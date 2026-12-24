@@ -4,15 +4,18 @@ import { AccountService, AuthService } from '../application/services/auth.servic
 import { DrawIngestService } from '../application/services/draw-ingest.service';
 import { MatchingService } from '../application/services/matching.service';
 import { NotificationService } from '../application/services/notification.service';
+import { PickService } from '../application/services/pick.service';
 import { ResultsPollingService } from '../application/services/results-polling.service';
 import { ScanService } from '../application/services/scan.service';
 import { TicketResultsService } from '../application/services/ticket-results.service';
 import { TicketService } from '../application/services/ticket.service';
 import { VisionConsensusService } from '../application/services/vision-consensus.service';
+import { ZeedPrizeRepairService } from '../application/services/zeed-prize-repair.service';
 import { GoogleIdTokenVerifier } from '../infrastructure/clients/google/google-id-token.verifier';
 import { FetchHttpClient } from '../infrastructure/clients/http-client';
 import { ExpoPushClient } from '../infrastructure/clients/push/expo-push.client';
 import {
+  LebanonLotoZeedSource,
   LebanonLottoSource,
   LotoLibanaisSource,
   LotteryGuruSource,
@@ -57,6 +60,7 @@ export function registerClients(container: AppContainer): void {
   container.singleton('httpClient', (c) => new FetchHttpClient(c.resolve('config').results.fetchTimeoutMs));
   container.singleton('primarySource', (c) => new LebanonLottoSource(c.resolve('httpClient')));
   container.singleton('zeedDividendsSource', (c) => new LebanonLottoSource(c.resolve('httpClient')));
+  container.singleton('smallZeedPrizesSource', (c) => new LebanonLotoZeedSource(c.resolve('httpClient')));
   container.singleton('drawsIndexSource', (c) => new LebanonLottoSource(c.resolve('httpClient')));
   container.singleton('secondarySource', (c) => new LotoLibanaisSource(c.resolve('httpClient')));
   container.singleton('tieBreakerSource', (c) => new LotteryGuruSource(c.resolve('httpClient')));
@@ -104,8 +108,20 @@ export function registerServices(container: AppContainer): void {
       new NotificationService({
         push: c.resolve('pushSender'),
         sessions: c.resolve('sessionRepository'),
-        results: c.resolve('ticketResultRepository'),
         activity: c.resolve('activityService'),
+        logger: c.resolve('logger').child('push'),
+      }),
+  );
+  container.singleton(
+    'pickService',
+    (c) =>
+      new PickService({
+        push: c.resolve('pushSender'),
+        draws: c.resolve('drawRepository'),
+        users: c.resolve('userRepository'),
+        sessions: c.resolve('sessionRepository'),
+        activity: c.resolve('activityService'),
+        adminEmails: c.resolve('config').api.adminEmails,
         logger: c.resolve('logger').child('push'),
       }),
   );
@@ -119,7 +135,6 @@ export function registerServices(container: AppContainer): void {
         notifications: c.resolve('notificationService'),
         activity: c.resolve('activityService'),
         maxTicketsPerRun: c.resolve('config').api.matchMaxTicketsPerRun,
-        maxDrawsPerTicket: c.resolve('config').validation.maxDrawsPerTicket,
         logger: c.resolve('logger').child('tickets'),
       }),
   );
@@ -131,6 +146,7 @@ export function registerServices(container: AppContainer): void {
         secondary: c.resolve('secondarySource'),
         tieBreaker: c.resolve('tieBreakerSource'),
         zeedDividends: c.resolve('zeedDividendsSource'),
+        smallZeedPrizes: c.resolve('smallZeedPrizesSource'),
         draws: c.resolve('drawRepository'),
         checks: c.resolve('drawCheckRepository'),
         onPublished: c.resolve('drawPublishedHandler'),
@@ -147,7 +163,20 @@ export function registerServices(container: AppContainer): void {
         calendar: c.resolve('drawCalendarRepository'),
         checks: c.resolve('drawCheckRepository'),
         index: c.resolve('drawsIndexSource'),
+        onPublished: c.resolve('drawPublishedHandler'),
         config: c.resolve('config').results,
+        logger: c.resolve('logger').child('results'),
+      }),
+  );
+  container.singleton(
+    'zeedPrizeRepairService',
+    (c) =>
+      new ZeedPrizeRepairService({
+        draws: c.resolve('drawRepository'),
+        results: c.resolve('ticketResultRepository'),
+        smallZeedPrizes: c.resolve('smallZeedPrizesSource'),
+        matching: c.resolve('matchingService'),
+        maxDrawsPerRequest: c.resolve('config').results.backfillMaxPerRequest,
         logger: c.resolve('logger').child('results'),
       }),
   );

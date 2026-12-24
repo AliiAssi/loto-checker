@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { DrawResult } from '../../../src/domain/types';
 import { decodeEntities, isoDate, parseGroupedInt, tableRows, textOf } from '../../../src/infrastructure/clients/results/html';
+import { parseLebanonLotoZeedPage } from '../../../src/infrastructure/clients/results/lebanon-loto.parser';
 import {
   parseLebanonLottoDrawPage,
   parseLebanonLottoDrawsIndex,
@@ -10,7 +12,8 @@ import {
   parseLotoLibanaisZeedPage,
 } from '../../../src/infrastructure/clients/results/loto-libanais.parser';
 import { parseLotteryGuruPage } from '../../../src/infrastructure/clients/results/lotteryguru.parser';
-import { DRAW_2473, DRAW_2474 } from '../../helpers/draws';
+import { smallZeedPrizes } from '../../../src/infrastructure/clients/results/parse-common';
+import { DRAW_2473, DRAW_2474, FULL_ZEED, HALF_ZEED, withoutSmallZeed } from '../../helpers/draws';
 import { allHtmlFixtureNames, htmlFixture } from '../../helpers/fixtures';
 
 // Every saved page must be covered here: the last test fails when a new fixture has no test.
@@ -75,13 +78,19 @@ describe('lebanon-lotto.com draw pages (primary)', () => {
 });
 
 describe('lebanon-lotto.com Zeed dividends and draws index', () => {
-  it('reads the latest Zeed prizes, including the fixed 4/3/2-digit ones', () => {
+  it('reads the latest Zeed prizes, including the 4/3/2-digit ones', () => {
     expect(parseLebanonLottoZeedIndex(page('lebanon-lotto_zeed_index_latest_2474.html'))).toEqual({
       drawNumber: 2474,
       drawDate: '2026-12-10',
       top: { amountLbp: 533_333_333, winners: 3 },
-      fixed: { 4: 20_000_000, 3: 1_600_000, 2: 160_000 },
+      small: FULL_ZEED,
     });
+  });
+
+  it('gives nothing on the evening of a draw, while the amounts say "Not Yet Released!!"', () => {
+    const html = page('lebanon-lotto_zeed_index_2478_UNPUBLISHED.html');
+    expect(html).toContain('ZEED Dividents for draw 2478');
+    expect(parseLebanonLottoZeedIndex(html)).toBeNull();
   });
 
   it('reads every 2026 draw number and date, including the irregular ones', () => {
@@ -145,6 +154,90 @@ describe('loto-libanais.com (secondary)', () => {
     expect(b.draw.main).toEqual(a.draw.main);
     expect(b.draw.bonus).toBe(a.draw.bonus);
     expect(b.draw.lotoPrizes).toEqual(a.draw.lotoPrizes);
+  });
+});
+
+describe('lebanon-loto.com (one "t"): the 4/3/2-digit Zeed prizes of any draw', () => {
+  const zeedPage = (html: string, draw: DrawResult) => parseLebanonLotoZeedPage(html, withoutSmallZeed(draw));
+  /** Another draw, with only what the page is compared with. */
+  const draw = (drawNumber: number, drawDate: string, zeed: string): DrawResult => ({
+    ...DRAW_2474,
+    drawNumber,
+    drawDate,
+    numbers: { ...DRAW_2474.numbers, zeed },
+    zeedPrizes: { 5: null, 4: null, 3: null, 2: null },
+  });
+
+  it.each([
+    ['lebanon-loto_zeed_2473.html', DRAW_2473, HALF_ZEED],
+    ['lebanon-loto_zeed_2474.html', DRAW_2474, FULL_ZEED],
+    ['lebanon-loto_zeed_2440_no_top_winner.html', draw(2440, '2026-08-13', '54715'), FULL_ZEED],
+  ])('%s: reads the level of that draw', (file, expected, prizes) => {
+    expect(zeedPage(page(file), expected)).toEqual({ status: 'published', prizes });
+  });
+
+  it("TRAP: a draw that isn't out yet gets the latest draw's page", () => {
+    const next = draw(2475, '2026-12-14', '28533');
+    expect(zeedPage(htmlFixture('lebanon-loto_zeed_2474.html'), next)).toEqual({ status: 'unpublished', reason: 'page is for draw 2474' });
+  });
+
+  it('TRAP: right after a draw, the page has its number and date but digits 00000 and amounts of 0', () => {
+    const html = page('lebanon-loto_zeed_2478_UNPUBLISHED.html');
+    expect(zeedPage(html, draw(2478, '2026-12-24', '12345'))).toEqual({ status: 'unpublished', reason: 'no Zeed digits yet' });
+    // Even if 00000 is what was really drawn, amounts of 0 are never prizes.
+    expect(zeedPage(html, draw(2478, '2026-12-24', '00000'))).toEqual({
+      status: 'unpublished',
+      reason: 'no 4/3/2-digit prizes listed',
+    });
+  });
+
+  it('TRAP: a draw the site has no data for looks the same, with a PHP warning', () => {
+    const html = page('lebanon-loto_zeed_727_NO_DATA.html');
+    expect(html).toContain('<b>Warning</b>');
+    expect(zeedPage(html, draw(727, '2009-11-16', '12345'))).toEqual({ status: 'unpublished', reason: 'no Zeed digits yet' });
+  });
+
+  it('uses nothing from a page that lists only the 5-digit prize', () => {
+    const html = htmlFixture('lebanon-loto_zeed_2473.html').replace(/<td>(10,000,000|800,000|80,000)<\/td>/g, '<td>0</td>');
+    expect(zeedPage(html, DRAW_2473)).toEqual({ status: 'unpublished', reason: 'no 4/3/2-digit prizes listed' });
+  });
+
+  it('refuses a page whose date, digits or 5-digit prize are not those of our draw', () => {
+    const html = htmlFixture('lebanon-loto_zeed_2473.html');
+    expect(zeedPage(html, { ...DRAW_2473, drawDate: '2026-12-08' })).toEqual({
+      status: 'invalid',
+      reason: 'page date 2026-12-07, ours is 2026-12-08',
+    });
+    expect(zeedPage(html, { ...DRAW_2473, numbers: { ...DRAW_2473.numbers, zeed: '67343' } })).toEqual({
+      status: 'invalid',
+      reason: 'page shows Zeed "67342", ours is 67343',
+    });
+    // Two winners: if the column ever holds real totals, it says 1,085,656,846 and nothing is used.
+    expect(zeedPage(html.replace('542,828,423', '1,085,656,846'), DRAW_2473)).toEqual({
+      status: 'invalid',
+      reason: 'page lists 1085656846 for all 5 digits, ours is 542828423',
+    });
+  });
+
+  it('reports a layout change instead of guessing', () => {
+    expect(zeedPage('<html><body>maintenance</body></html>', DRAW_2473).status).toBe('invalid');
+    // The winners and prize columns are empty today. If they get filled, the last column may change meaning.
+    const filled = htmlFixture('lebanon-loto_zeed_2473.html').replaceAll('<td></td>', '<td>5</td>');
+    expect(zeedPage(filled, DRAW_2473)).toEqual({ status: 'invalid', reason: 'prize rows not found (page layout changed?)' });
+  });
+});
+
+describe('the 4/3/2-digit prizes are taken together or not at all', () => {
+  it.each([
+    [20_000_000, 1_600_000, 160_000, FULL_ZEED],
+    [10_000_000, 800_000, 80_000, HALF_ZEED],
+    [5_000_000, 400_000, 40_000, { 4: 5_000_000, 3: 400_000, 2: 40_000 }], // as in 2023: levels aren't hard-coded
+    [20_000_000, 1_600_000, 0, null],
+    [20_000_000, null, 160_000, null],
+    [20_000_000, 1_600_000, undefined, null],
+    [1_600_000, 160_000, 400_000_000, null], // shifted by a row
+  ])('%s / %s / %s', (four, three, two, expected) => {
+    expect(smallZeedPrizes(four, three, two)).toEqual(expected);
   });
 });
 

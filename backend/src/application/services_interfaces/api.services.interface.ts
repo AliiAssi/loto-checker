@@ -1,4 +1,5 @@
 import type { ActivityType } from '../../enums/activity-type';
+import type { DrawOutlook } from '../../enums/draw-outlook';
 import type { Platform, UserStatus } from '../../enums/user';
 import type { Verdict } from '../../enums/verdict';
 import type { VisionImage } from '../../infrastructure/clients_interfaces/vision-provider.interface';
@@ -62,13 +63,30 @@ export interface TicketNotification {
 }
 
 export interface INotificationService {
-  /** Push to the customers' devices; marks each result as notified. */
-  notifyResults(items: TicketNotification[], now: Date): Promise<void>;
+  /** Push tokens per customer, without those who have no phone or turned notifications off. */
+  phonesOf(userIds: string[]): Promise<Map<string, string[]>>;
+  /** Push to those phones, once. Returns the notifications that all of the customer's phones refused. */
+  send(items: TicketNotification[], phones: Map<string, string[]>, now: Date): Promise<TicketNotification[]>;
+}
+
+/** Numbers for the next draw, made outside the API by the scripts in predictor/. */
+export interface NextDrawPick {
+  drawNumber: number;
+  /** 6 numbers, ascending. */
+  main: number[];
+  /** Missing when the jackpot was not announced yet. `paysBack`: of every 100 LBP played, on average and after tax. */
+  outlook?: { level: DrawOutlook; paysBack: number } | undefined;
+}
+
+export interface IPickService {
+  /** Push a pick to the admins' phones, once per draw. `sent` counts the phones that got it. */
+  notify(pick: NextDrawPick, now: Date): Promise<{ sent: number; alreadySent: boolean }>;
 }
 
 export interface IActivityService {
   /** Never throws: the activity log must not break a request. */
   record(userId: string | null, type: ActivityType, payload: Record<string, unknown> | undefined, now: Date): Promise<void>;
+  recordMany(entries: Omit<ActivityEntry, 'id' | 'createdAt'>[], now: Date): Promise<void>;
   list(options: { limit: number; beforeId?: number; type?: ActivityType; userId?: string }): Promise<ActivityEntry[]>;
 }
 

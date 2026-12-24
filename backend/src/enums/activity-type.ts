@@ -12,6 +12,7 @@ export const ACTIVITY_TYPES = [
   'result', // a ticket got its result for a draw
   'notified', // a push notification was sent
   'notify_failed',
+  'pick_sent', // the predictor's numbers for the next draw were pushed to the admins
   'draw_withdrawn', // a single-source draw was taken back after a conflict
   'blocked',
   'unblocked',

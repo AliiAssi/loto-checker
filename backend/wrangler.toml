@@ -24,10 +24,6 @@ APP_VERSION = "0.1.0"
 SYSTEM_PAYOUT = "all_combinations"
 # Zeed: pay only the highest matching tier (false) or every matching tier (true). Unconfirmed.
 ZEED_CUMULATIVE = "false"
-# Fixed Zeed prizes in LBP (the 5-digit prize comes from each draw's results page).
-ZEED_PRIZE_4_LBP = "20000000"
-ZEED_PRIZE_3_LBP = "1600000"
-ZEED_PRIZE_2_LBP = "160000"
 # Approximate LBP per USD, shown only as an approximation.
 USD_RATE = "89500"
 # A ticket's draw number must be within this many draws of the latest known draw.
@@ -37,7 +33,7 @@ DRAW_WINDOW_AHEAD = "20"
 KNOWN_TICKET_FLAGS = "NON"
 
 # Results pipeline. Each run stays well under the free plan's ~50 subrequests:
-# one draw costs 3 page fetches (+1 Zeed prizes page for the newest draw, +1–2 on a conflict).
+# one draw costs 3 page fetches (+1–2 Zeed prizes pages when it's stored, or +1–2 on a conflict).
 RESULTS_FETCH_TIMEOUT_MS = "15000"
 # With only one results site publishing, store the draw as "not confirmed yet" this long after the draw.
 SINGLE_SOURCE_AFTER_HOURS = "12"
@@ -49,6 +45,9 @@ DRAW_CHECKS_KEEP_DAYS = "90"
 # Pause between draws when fetching several at once: loto-libanais.com answers a burst of
 # requests with an empty page for about a minute.
 RESULTS_PACING_MS = "2000"
+# Waiting tickets checked per run, for all its draws together; the next runs do the rest.
+# Sized for the free plan's 10 ms CPU per run. Every 50 also cost one push request (a subrequest).
+MATCH_MAX_TICKETS_PER_RUN = "200"
 
 # Ticket reading (vision). The first two healthy models (preferring two different providers)
 # read every ticket; the next one breaks ties. Swap models here, no code change needed, and

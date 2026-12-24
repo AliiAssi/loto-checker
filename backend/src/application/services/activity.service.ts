@@ -10,16 +10,21 @@ export class ActivityService implements IActivityService {
     private readonly logger: Logger,
   ) {}
 
-  async record(
+  record(
     userId: string | null,
     type: ActivityType,
     payload: Record<string, unknown> | undefined,
     now: Date,
   ): Promise<void> {
+    return this.recordMany([{ userId, type, ...(payload ? { payload } : {}) }], now);
+  }
+
+  async recordMany(entries: Omit<ActivityEntry, 'id' | 'createdAt'>[], now: Date): Promise<void> {
     try {
-      await this.repo.add({ userId, type, ...(payload ? { payload } : {}), createdAt: now.toISOString() });
+      await this.repo.add(entries.map((e) => ({ ...e, createdAt: now.toISOString() })));
     } catch (err) {
-      this.logger.warn('activity log write failed', { type, error: (err as Error).message });
+      const types = [...new Set(entries.map((e) => e.type))];
+      this.logger.warn('activity log write failed', { types, entries: entries.length, error: (err as Error).message });
     }
   }
 

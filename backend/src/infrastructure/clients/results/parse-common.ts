@@ -1,6 +1,6 @@
 import { DomainError } from '../../../domain/errors';
 import { assertValidDraw } from '../../../domain/match';
-import type { LotoPrizes, PrizeAmount } from '../../../domain/types';
+import type { LotoPrizes, PrizeAmount, SmallZeedPrizes } from '../../../domain/types';
 import type { PrizeTier } from '../../../enums/prize-tier';
 import { PRIZE_TIERS } from '../../../enums/prize-tier';
 
@@ -30,6 +30,18 @@ export function completePrizes(found: Partial<Record<PrizeTier, PrizeAmount>>): 
     out[tier] = prize;
   }
   return out as LotoPrizes;
+}
+
+/**
+ * The 4/3/2-digit Zeed prizes, or null unless all three are there and get smaller: sites print
+ * "0" until they have them. The amounts themselves change from draw to draw, so none is assumed.
+ */
+export function smallZeedPrizes(
+  four: number | null | undefined,
+  three: number | null | undefined,
+  two: number | null | undefined,
+): SmallZeedPrizes | null {
+  return four && three && two && four > three && three > two ? { 4: four, 3: three, 2: two } : null;
 }
 
 export function tierFromCounts(goodNumbers: number, withBonus: boolean): PrizeTier | null {

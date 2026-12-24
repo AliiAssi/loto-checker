@@ -1,10 +1,7 @@
 import type { Logger } from '../../core/logging';
 import { PUSH_TITLE_AR } from '../../domain/display-ar';
-import type { IPushSender, PushMessage } from '../../infrastructure/clients_interfaces/identity-push.interface';
-import type {
-  ISessionRepository,
-  ITicketResultRepository,
-} from '../../infrastructure/repositories_interfaces/api.repository.interface';
+import type { IPushSender, PushSendResult } from '../../infrastructure/clients_interfaces/identity-push.interface';
+import type { ISessionRepository } from '../../infrastructure/repositories_interfaces/api.repository.interface';
 import type {
   IActivityService,
   INotificationService,
@@ -14,7 +11,6 @@ import type {
 export interface NotificationDeps {
   push: IPushSender;
   sessions: ISessionRepository;
-  results: ITicketResultRepository;
   activity: IActivityService;
   logger: Logger;
 }
@@ -22,42 +18,45 @@ export interface NotificationDeps {
 export class NotificationService implements INotificationService {
   constructor(private readonly d: NotificationDeps) {}
 
-  async notifyResults(items: TicketNotification[], now: Date): Promise<void> {
-    if (items.length === 0) return;
-    const nowIso = now.toISOString();
-    const tokens = await this.d.sessions.pushTokensForUsers([...new Set(items.map((i) => i.userId))]);
-    const tokensByUser = new Map<string, string[]>();
-    for (const t of tokens) tokensByUser.set(t.userId, [...(tokensByUser.get(t.userId) ?? []), t.pushToken]);
-
-    const messages: PushMessage[] = [];
-    const itemOf: number[] = []; // message index → item index
-    items.forEach((item, i) => {
-      for (const to of tokensByUser.get(item.userId) ?? []) {
-        messages.push({ to, title: PUSH_TITLE_AR, body: item.body, data: { ticketId: item.ticketId, drawNumber: item.drawNumber } });
-        itemOf.push(i);
-      }
-    });
-    const results = messages.length > 0 ? await this.d.push.send(messages) : [];
-
-    for (const r of results.filter((r) => r.deviceGone)) await this.d.sessions.clearPushToken(r.to);
-
-    for (const [i, item] of items.entries()) {
-      const mine = results.filter((_, m) => itemOf[m] === i);
-      if (mine.length === 0) {
-        // No phone to notify (web user, or notifications off): they'll see it in the app.
-        await this.d.results.markNotified(item.ticketId, item.drawNumber, item.verdict, nowIso);
-      } else if (mine.some((r) => r.ok)) {
-        await this.d.results.markNotified(item.ticketId, item.drawNumber, item.verdict, nowIso);
-        await this.d.activity.record(item.userId, 'notified', { ticketId: item.ticketId, drawNumber: item.drawNumber, verdict: item.verdict }, now);
-      } else {
-        this.d.logger.warn('push failed', { ticketId: item.ticketId, errors: mine.map((r) => r.error) });
-        await this.d.activity.record(
-          item.userId,
-          'notify_failed',
-          { ticketId: item.ticketId, drawNumber: item.drawNumber, errors: mine.map((r) => r.error) },
-          now,
-        );
-      }
+  async phonesOf(userIds: string[]): Promise<Map<string, string[]>> {
+    const phones = new Map<string, string[]>();
+    for (const { userId, pushToken } of await this.d.sessions.pushTokensForUsers([...new Set(userIds)])) {
+      phones.set(userId, [...(phones.get(userId) ?? []), pushToken]);
     }
+    return phones;
+  }
+
+  async send(items: TicketNotification[], phones: Map<string, string[]>, now: Date): Promise<TicketNotification[]> {
+    // No phone to notify (web user, or notifications off): they'll see it in the app.
+    const addressed = items.flatMap((item) => (phones.get(item.userId) ?? []).map((to) => ({ item, to })));
+    if (addressed.length === 0) return [];
+    const answers = await this.d.push.send(
+      addressed.map(({ item, to }) => ({
+        to,
+        title: PUSH_TITLE_AR,
+        body: item.body,
+        data: { ticketId: item.ticketId, drawNumber: item.drawNumber },
+      })),
+    );
+    await this.d.sessions.clearPushTokens(answers.filter((a) => a.deviceGone).map((a) => a.to));
+
+    const answersFor = new Map<TicketNotification, PushSendResult[]>();
+    answers.forEach((answer, i) => {
+      const { item } = addressed[i] as (typeof addressed)[number];
+      answersFor.set(item, [...(answersFor.get(item) ?? []), answer]);
+    });
+    const refused: TicketNotification[] = [];
+    const activity = [...answersFor].map(([item, mine]) => {
+      const { userId, ticketId, drawNumber, verdict } = item;
+      if (mine.some((a) => a.ok)) {
+        return { userId, type: 'notified' as const, payload: { ticketId, drawNumber, verdict } };
+      }
+      const errors = mine.map((a) => a.error);
+      this.d.logger.warn('push failed', { ticketId, errors });
+      refused.push(item);
+      return { userId, type: 'notify_failed' as const, payload: { ticketId, drawNumber, errors } };
+    });
+    await this.d.activity.recordMany(activity, now);
+    return refused;
   }
 }

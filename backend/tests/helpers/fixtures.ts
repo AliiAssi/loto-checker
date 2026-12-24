@@ -42,6 +42,9 @@ export function realSitesToday(): FakeHttpClient {
     .set(RESULTS_URLS.lebanonLottoDraw(2475), htmlFixture('lebanon-lotto_draw_2475_UNPUBLISHED_trap_live2.html'))
     .set(RESULTS_URLS.lebanonLottoZeedIndex(), htmlFixture('lebanon-lotto_zeed_index_latest_2474.html'))
     .set(RESULTS_URLS.lebanonLottoDrawsIndex(2026), htmlFixture('lebanon-lotto_past_results_2026.html'))
+    .set(RESULTS_URLS.lebanonLotoZeed(2473), htmlFixture('lebanon-loto_zeed_2473.html'))
+    .set(RESULTS_URLS.lebanonLotoZeed(2474), htmlFixture('lebanon-loto_zeed_2474.html'))
+    .set(RESULTS_URLS.lebanonLotoZeed(2475), htmlFixture('lebanon-loto_zeed_2474.html')) // not out yet: the latest draw's page
     .set(RESULTS_URLS.lotoLibanaisLoto(2474), htmlFixture('loto-libanais_loto_2474.html'))
     .set(RESULTS_URLS.lotoLibanaisZeed(2474), htmlFixture('loto-libanais_zeed_2474.html'))
     .set(RESULTS_URLS.lotoLibanaisLoto(2475), htmlFixture('loto-libanais_loto_2475_UNPUBLISHED.html'))

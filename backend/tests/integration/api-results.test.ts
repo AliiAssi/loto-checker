@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { AppContainer } from '../../src/core/registry';
+import { AMOUNT_UNKNOWN_AR } from '../../src/domain/display-ar';
+import type { SmallZeedPrizes } from '../../src/domain/types';
 import type { StoredDraw } from '../../src/infrastructure/models/draw.model';
 import { type ApiHarness, SCAN_BODY, createApiHarness } from '../helpers/api';
 import { buildTestContainer } from '../helpers/container';
 import { createTestD1, type TestD1 } from '../helpers/d1';
-import { DRAW_2474 } from '../helpers/draws';
+import { DRAW_2474, HALF_ZEED } from '../helpers/draws';
 import { golden, reads } from '../helpers/vision';
 
 let d1: TestD1;
@@ -34,14 +36,15 @@ const bodies = () => api.push.sent.map((m) => m.body);
 const WIN_2475 = { main: [1, 7, 13, 21, 26, 42], bonus: 5, zeed: '99679' };
 const LOSS_2475 = { main: [1, 2, 3, 4, 5, 6], bonus: 8, zeed: '11111' };
 
-function draw2475(numbers: typeof WIN_2475, status: StoredDraw['status']): StoredDraw {
+/** small: the 4/3/2-digit Zeed prizes, or null when they couldn't be read. */
+function draw2475(numbers: typeof WIN_2475, status: StoredDraw['status'], small: SmallZeedPrizes | null): StoredDraw {
   return {
     result: {
       ...DRAW_2474,
       drawNumber: 2475,
       drawDate: '2026-12-14',
       numbers,
-      zeedPrizes: { 5: null, 4: null, 3: null, 2: null },
+      zeedPrizes: { 5: null, 4: null, 3: null, 2: null, ...small },
     },
     status,
     zeedWinners: 0,
@@ -52,8 +55,13 @@ function draw2475(numbers: typeof WIN_2475, status: StoredDraw['status']): Store
   };
 }
 
-async function publish(numbers: typeof WIN_2475, status: StoredDraw['status'], previous: StoredDraw['status'] | null = null) {
-  const draw = draw2475(numbers, status);
+async function publish(
+  numbers: typeof WIN_2475,
+  status: StoredDraw['status'],
+  previous: StoredDraw['status'] | null = null,
+  small: SmallZeedPrizes | null = HALF_ZEED,
+) {
+  const draw = draw2475(numbers, status, small);
   await container.resolve('drawRepository').save(draw);
   await container.resolve('drawPublishedHandler').onDrawPublished(draw, previous, new Date('2026-12-14T18:30:00Z'));
 }
@@ -70,8 +78,26 @@ describe('when the draw is published', () => {
       },
     ]);
     const t = await ticket();
-    expect(t).toMatchObject({ status: 'checked', outcome: { verdict: 'won', total: '4,278,200 ل.ل.' } }); // 2,678,200 + 1,600,000
+    expect(t).toMatchObject({ status: 'checked', outcome: { verdict: 'won', total: '3,478,200 ل.ل.' } }); // 2,678,200 + 800,000
     expect(t.draws[0].display.lines[0].matched).toEqual([7, 13, 21, 26]);
+  });
+
+  it('a win whose Zeed amount was not read: the win is announced, with no total on any screen', async () => {
+    await publish(WIN_2475, 'confirmed', null, null);
+    expect(bodies()).toEqual(['🎉 مبروك! ورقتك ربحت بسحب 2475']);
+    const t = await ticket();
+    expect(t).toMatchObject({
+      outcome: { verdict: 'won', total: AMOUNT_UNKNOWN_AR },
+      headline: { verdict: 'won', label: 'ربحت', amount: AMOUNT_UNKNOWN_AR, amountUsdApprox: null },
+    });
+    expect(t.draws[0].display).toMatchObject({
+      lines: [{ prizes: [{ amount: '2,678,200 ل.ل.' }] }],
+      zeedResult: { prizes: [{ label: 'آخر 3 أرقام', amount: AMOUNT_UNKNOWN_AR }] },
+      total: AMOUNT_UNKNOWN_AR,
+      totalUsdApprox: null,
+    });
+    const { tickets } = await json(await api.call('/v1/tickets', { token }));
+    expect(tickets[0].outcome.total).toBe(AMOUNT_UNKNOWN_AR);
   });
 
   it('a losing ticket: "ما في ربح هالمرة", once the result is confirmed', async () => {

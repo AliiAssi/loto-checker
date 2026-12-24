@@ -21,8 +21,14 @@ export interface PrizeAmount {
 
 export type LotoPrizes = Record<PrizeTier, PrizeAmount>;
 
-/** Amount per winner for each Zeed tier (5 from the draw page, 4/3/2 fixed from config). */
+/**
+ * Amount per winner for each Zeed tier, as read for this draw. The 4/3/2-digit prizes are not
+ * the same for every draw, so an amount that wasn't read stays null: never fill one in.
+ */
 export type ZeedPrizes = Record<ZeedTier, number | null>;
+
+/** The 4/3/2-digit prizes of one draw: read together, or not at all. */
+export type SmallZeedPrizes = Record<Exclude<ZeedTier, 5>, number>;
 
 export interface DrawResult {
   drawNumber: number;

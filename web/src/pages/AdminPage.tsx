@@ -27,6 +27,7 @@ const ACTIVITY_AR: Record<string, string> = {
   result: 'نتيجة',
   notified: 'انبعت إشعار',
   notify_failed: 'الإشعار ما وصل',
+  pick_sent: 'انبعتت أرقام مقترحة',
   draw_withdrawn: 'نتيجة انسحبت',
   blocked: 'انوقف',
   unblocked: 'رجع تفعّل',
@@ -45,6 +46,7 @@ const VERDICT_AR: Record<string, string> = {
 function describe(a: ActivityEntry): string {
   const p = (a.payload ?? {}) as Record<string, any>;
   if (a.type === 'scan') return `سحب ${p.drawNumber ?? '؟'}: ${(p.lines ?? []).map((l: number[]) => l.join(' ')).join(' / ')}${p.zeed ? ` · زيد ${p.zeed}` : ''}${p.agreed ? '' : ' (لازم تأكيد)'}`;
+  if (a.type === 'pick_sent') return `سحب ${p.drawNumber}: ${(p.main ?? []).join(' ')}`;
   if (a.type === 'result') return `سحب ${p.drawNumber}: ${VERDICT_AR[p.verdict] ?? p.verdict}`;
   if (a.type === 'signup' || a.type === 'login') return `${p.email ?? ''} ${p.method === 'password' ? 'بالإيميل' : 'بـ Google'}`;
   return '';

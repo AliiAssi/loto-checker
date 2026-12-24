@@ -3,7 +3,7 @@ import type { CheckTicketInput } from '../../../src/application/dto/check-ticket
 import { MatchingService } from '../../../src/application/services/matching.service';
 import { loadConfig } from '../../../src/core/config';
 import { AMOUNT_UNKNOWN_AR, SAFETY_FOOTER_AR } from '../../../src/domain/display-ar';
-import { DRAW_2473, DRAW_2474, GOLDEN_TICKET, withoutFixedZeed } from '../../helpers/draws';
+import { DRAW_2473, DRAW_2474, GOLDEN_TICKET, withoutSmallZeed } from '../../helpers/draws';
 
 const service = new MatchingService(loadConfig({}));
 
@@ -52,22 +52,56 @@ describe('MatchingService', () => {
     expect(out.display.banner).not.toContain('ما ربحت');
   });
 
-  it('a win: tier label, amounts, Zeed (fixed prize from config) and approximate USD', () => {
+  it('a win: tier label, amounts, Zeed and approximate USD', () => {
     const out = service.check(
       input({
         lines: [[1, 2, 4, 11, 20, 21]], // 4 numbers of 2473 → 2,244,605
-        zeed: '00342', // last 3 digits of 67342 → 1,600,000 (from config)
+        zeed: '00342', // last 3 digits of 67342 → 800,000
         drawNumber: 2473,
-        draw: { status: 'confirmed', result: withoutFixedZeed(DRAW_2473) },
+        draw: { status: 'confirmed', result: DRAW_2473 },
       }),
     );
     expect(out.verdict).toBe('won');
     expect(out.display.banner).toBe('مبروك! ربحت');
     expect(out.display.lines[0]?.prizes).toEqual([{ tier: 'T4', label: '4 أرقام', count: 1, amount: '2,244,605 ل.ل.' }]);
     expect(out.display.zeed).toBe('زيد: آخر 3 أرقام ✓');
-    expect(out.display.zeedResult).toEqual({ wonDigits: 3, prizes: [{ label: 'آخر 3 أرقام', amount: '1,600,000 ل.ل.' }] });
-    expect(out.display.total).toBe('3,844,605 ل.ل.');
-    expect(out.display.totalUsdApprox).toBe('≈ $43');
+    expect(out.display.zeedResult).toEqual({ wonDigits: 3, prizes: [{ label: 'آخر 3 أرقام', amount: '800,000 ل.ل.' }] });
+    expect(out.display.total).toBe('3,044,605 ل.ل.');
+    expect(out.display.totalUsdApprox).toBe('≈ $34');
+  });
+
+  it('the same Zeed win pays what its own draw lists: half in 2473, full in 2474', () => {
+    const lastTwo = (draw: typeof DRAW_2473) =>
+      service.check(
+        input({
+          lines: [[2, 3, 5, 8, 9, 10]],
+          zeed: `111${draw.numbers.zeed.slice(3)}`,
+          drawNumber: draw.drawNumber,
+          draw: { status: 'confirmed', result: draw },
+        }),
+      ).display;
+    expect(lastTwo(DRAW_2473)).toMatchObject({ zeedResult: { prizes: [{ amount: '80,000 ل.ل.' }] }, total: '80,000 ل.ل.' });
+    expect(lastTwo(DRAW_2474)).toMatchObject({ zeedResult: { prizes: [{ amount: '160,000 ل.ل.' }] }, total: '160,000 ل.ل.' });
+  });
+
+  it.each([
+    ['17342', 'آخر 4 أرقام'],
+    ['00342', 'آخر 3 أرقام'],
+    ['11142', 'آخر رقمين'],
+  ])('a Zeed win (%s) whose amount was not read for the draw: no amount and no total, never a guess', (zeed, label) => {
+    const out = service.check(
+      input({
+        lines: [[1, 2, 4, 11, 20, 21]], // 4 numbers of 2473: this amount is known
+        zeed,
+        drawNumber: 2473,
+        draw: { status: 'confirmed', result: withoutSmallZeed(DRAW_2473) },
+      }),
+    );
+    expect(out.verdict).toBe('won');
+    expect(out.display.lines[0]?.prizes[0]?.amount).toBe('2,244,605 ل.ل.');
+    expect(out.display.zeedResult?.prizes).toEqual([{ label, amount: AMOUNT_UNKNOWN_AR }]);
+    expect(out.display.total).toBe(AMOUNT_UNKNOWN_AR);
+    expect(out.display.totalUsdApprox).toBeNull();
   });
 
   it('a win whose amount the results page didn\'t list: tells him to confirm at the sales point', () => {
@@ -95,10 +129,10 @@ describe('MatchingService', () => {
         lines: [[1, 2, 3, 5, 6, 7]],
         zeed: '17342', // last 4 digits
         drawNumber: 2473,
-        draw: { status: 'confirmed', result: withoutFixedZeed(DRAW_2473) },
+        draw: { status: 'confirmed', result: DRAW_2473 },
       }),
     );
     expect(out.result?.zeed?.tiersPaid).toEqual([4, 3, 2]);
-    expect(out.display.total).toBe('21,760,000 ل.ل.');
+    expect(out.display.total).toBe('10,880,000 ل.ل.');
   });
 });

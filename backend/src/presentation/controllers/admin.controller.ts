@@ -2,7 +2,12 @@ import { Hono } from 'hono';
 import { ValidationError } from '../../application/exceptions';
 import { adminTokenMiddleware } from '../../middleware/admin-token.middleware';
 import type { AppEnv } from '../app-env';
-import { backfillQuerySchema, drawChecksQuerySchema } from '../schemas/admin.schema';
+import {
+  backfillQuerySchema,
+  drawChecksQuerySchema,
+  pickBodySchema,
+  zeedPrizeRepairQuerySchema,
+} from '../schemas/admin.schema';
 import { devSessionSchema, imageBodySchema } from '../schemas/api.schema';
 import { parseOrThrow } from '../validate';
 
@@ -15,6 +20,14 @@ export const adminController = new Hono<AppEnv>()
     const outcomes = await c.var.container.resolve('resultsPollingService').backfill(from, to, new Date());
     return c.json({ outcomes });
   })
+  /**
+   * Read the Zeed prizes missing from a range of stored draws, and correct the ticket results that
+   * used other amounts (same limit as a backfill). Without apply=true it only reports.
+   */
+  .post('/repair-zeed-prizes', async (c) => {
+    const query = parseOrThrow(zeedPrizeRepairQuerySchema, c.req.query());
+    return c.json(await c.var.container.resolve('zeedPrizeRepairService').repair(query));
+  })
   /** Run the evening poll now. */
   .post('/poll', async (c) => {
     return c.json(await c.var.container.resolve('resultsPollingService').poll(new Date()));
@@ -22,6 +35,11 @@ export const adminController = new Hono<AppEnv>()
   /** Run the nightly maintenance now. */
   .post('/maintain', async (c) => {
     return c.json(await c.var.container.resolve('resultsPollingService').maintain(new Date()));
+  })
+  /** Push the predictor's numbers for the next draw to the admins' phones. */
+  .post('/pick', async (c) => {
+    const pick = parseOrThrow(pickBodySchema, await c.req.json().catch(() => null));
+    return c.json(await c.var.container.resolve('pickService').notify(pick, new Date()));
   })
   /** Run the ticket-reading pipeline on one photo, without creating a ticket. */
   .post('/vision/read', async (c) => {

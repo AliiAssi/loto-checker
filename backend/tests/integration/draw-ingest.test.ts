@@ -4,7 +4,7 @@ import { DrawCalendar } from '../../src/domain/schedule';
 import { RESULTS_URLS } from '../../src/infrastructure/clients/results/results-sources';
 import { buildTestContainer, RecordingPublishedHandler } from '../helpers/container';
 import { createTestD1, type TestD1 } from '../helpers/d1';
-import { CALENDAR_2026, DRAW_2474 } from '../helpers/draws';
+import { CALENDAR_2026, DRAW_2473, DRAW_2474 } from '../helpers/draws';
 import { type FakeHttpClient, htmlFixture, realSitesToday } from '../helpers/fixtures';
 
 let d1: TestD1;
@@ -70,6 +70,50 @@ describe('both sites agree → confirmed', () => {
     });
     expect(http.requests.length).toBe(requestsBefore);
     expect(published.events).toHaveLength(1);
+  });
+});
+
+describe('the 4/3/2-digit Zeed prizes', () => {
+  const zeedPrizes = async (drawNumber: number) => (await draws().get(drawNumber))?.result.zeedPrizes;
+
+  it('an older draw gets them from its own page, at its own level', async () => {
+    await ingest(2474, '2026-12-10T18:30:00Z');
+    // Only the primary site's page of 2473 is saved here, so it's stored as single_source.
+    expect((await ingest(2473, '2026-12-10T18:31:00Z')).outcome).toBe('single_source');
+    expect((await draws().get(2473))?.result).toEqual(DRAW_2473); // half of what 2474 pays
+    // The dividends page only shows the latest draw: not asked again for 2473.
+    expect(http.requests.filter((url) => url === RESULTS_URLS.lebanonLottoZeedIndex())).toHaveLength(1);
+  });
+
+  it("the newest draw too, when the dividends page can't be read", async () => {
+    http.set(RESULTS_URLS.lebanonLottoZeedIndex(), new Error('timeout'));
+    const outcome = await ingest(2474, '2026-12-10T18:30:00Z');
+    expect(outcome).toMatchObject({ outcome: 'confirmed', detail: { zeedDividendsError: 'timeout' } });
+    expect(await zeedPrizes(2474)).toEqual(DRAW_2474.zeedPrizes);
+  });
+
+  it('stay unknown when no page has them yet, and the draw is stored all the same', async () => {
+    http
+      .set(RESULTS_URLS.lebanonLottoZeedIndex(), htmlFixture('lebanon-lotto_zeed_index_2478_UNPUBLISHED.html'))
+      .set(RESULTS_URLS.lebanonLotoZeed(2474), htmlFixture('lebanon-loto_zeed_2473.html')); // still the draw before
+    const outcome = await ingest(2474, '2026-12-10T18:30:00Z');
+    expect(outcome).toMatchObject({
+      outcome: 'confirmed',
+      detail: { smallZeedPrizes: 'unpublished: page is for draw 2473' },
+    });
+    expect(await zeedPrizes(2474)).toEqual({ 5: 533_333_333, 4: null, 3: null, 2: null });
+  });
+
+  it("already read ones are kept if they can't be read again when the draw is confirmed", async () => {
+    secondaryNotYet();
+    expect((await ingest(2474, '2026-12-11T06:00:00Z')).outcome).toBe('single_source');
+
+    http = realSitesToday()
+      .set(RESULTS_URLS.lebanonLottoZeedIndex(), new Error('timeout'))
+      .set(RESULTS_URLS.lebanonLotoZeed(2474), new Error('timeout'));
+    container = buildTestContainer({ db: d1.db, http, published });
+    expect((await ingest(2474, '2026-12-11T18:00:00Z')).outcome).toBe('confirmed');
+    expect(await zeedPrizes(2474)).toEqual(DRAW_2474.zeedPrizes);
   });
 });
 

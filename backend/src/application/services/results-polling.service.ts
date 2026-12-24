@@ -7,9 +7,10 @@ import type {
   IDrawCheckRepository,
   IDrawRepository,
 } from '../../infrastructure/repositories_interfaces/draw.repository.interface';
-import { ValidationError } from '../exceptions';
 import { loadDrawCalendar } from './draw-calendar.loader';
+import { requestedDraws } from './requested-draws';
 import type { IDrawIngestService, IngestOutcome } from '../services_interfaces/draw-ingest.service.interface';
+import type { IDrawPublishedHandler, RunUsage } from '../services_interfaces/draw-published-handler.interface';
 import type {
   IResultsPollingService,
   MaintenanceReport,
@@ -22,6 +23,7 @@ export interface ResultsPollingDeps {
   calendar: IDrawCalendarRepository;
   checks: IDrawCheckRepository;
   index: IDrawsIndexSource;
+  onPublished: IDrawPublishedHandler;
   config: ResultsConfig;
   logger: Logger;
   /** Waits between draws when fetching several (tests pass a no-op). */
@@ -29,6 +31,7 @@ export interface ResultsPollingDeps {
 }
 
 const DAY_MS = 86_400_000;
+const MAX_DRAWS_TO_FINISH = 10; // each takes at least one of the run's ticket batches
 const realSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**
@@ -40,13 +43,20 @@ const realSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(reso
 export class ResultsPollingService implements IResultsPollingService {
   constructor(private readonly d: ResultsPollingDeps) {}
 
-  /** Check draws one after another, pausing between them so loto-libanais.com doesn't throttle us. */
+  /**
+   * Check draws one after another, pausing between them so loto-libanais.com doesn't throttle us.
+   * Then check the tickets of stored draws that an earlier run left: too many for it, or it failed.
+   */
   private async ingestAll(drawNumbers: number[], now: Date, calendar: DrawCalendar): Promise<IngestOutcome[]> {
     const sleep = this.d.sleep ?? realSleep;
+    const run: RunUsage = { ticketBatches: 0 };
     const outcomes: IngestOutcome[] = [];
     for (const [i, drawNumber] of drawNumbers.entries()) {
       if (i > 0 && this.d.config.pacingMs > 0) await sleep(this.d.config.pacingMs);
-      outcomes.push(await this.d.ingest.ingest(drawNumber, { now, calendar }));
+      outcomes.push(await this.d.ingest.ingest(drawNumber, { now, calendar, run }));
+    }
+    for (const draw of await this.d.draws.withUncheckedTickets(MAX_DRAWS_TO_FINISH)) {
+      await this.d.onPublished.onDrawPublished(draw, draw.status, now, run);
     }
     return outcomes;
   }
@@ -88,20 +98,12 @@ export class ResultsPollingService implements IResultsPollingService {
   }
 
   async backfill(from: number, to: number, now: Date): Promise<IngestOutcome[]> {
-    const max = this.d.config.backfillMaxPerRequest;
-    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < from) {
-      throw new ValidationError('from and to must be draw numbers with from ≤ to');
-    }
-    if (to - from + 1 > max) {
-      throw new ValidationError(`at most ${max} draws per request (to stay within the Workers subrequest limit)`);
-    }
+    const range = requestedDraws(from, to, this.d.config.backfillMaxPerRequest);
     let calendar = await this.loadCalendar();
-    const missingDates = Array.from({ length: to - from + 1 }, (_, i) => from + i).some((n) => !calendar.dateOf(n));
-    if (missingDates) {
+    if (range.some((n) => !calendar.dateOf(n))) {
       await this.refreshCalendar(now, true);
       calendar = await this.loadCalendar();
     }
-    const range = Array.from({ length: to - from + 1 }, (_, i) => from + i);
     return this.ingestAll(range, now, calendar);
   }
 

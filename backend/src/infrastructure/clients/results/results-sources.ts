@@ -1,13 +1,17 @@
 import type { DrawEntry } from '../../../domain/schedule';
+import type { DrawResult } from '../../../domain/types';
 import type {
   IDrawsIndexSource,
   IResultsSource,
+  ISmallZeedPrizesSource,
   ITieBreakerSource,
   IZeedDividendsSource,
+  SmallZeedPrizesResult,
   SourceResult,
   ZeedDividends,
 } from '../../clients_interfaces/results-source.interface';
 import type { IHttpClient } from '../http-client';
+import { parseLebanonLotoZeedPage } from './lebanon-loto.parser';
 import {
   parseLebanonLottoDrawPage,
   parseLebanonLottoDrawsIndex,
@@ -23,11 +27,12 @@ export const RESULTS_URLS = {
     `https://www.lebanon-lotto.com/past_results_list.php?pastyearsresults=${year}`,
   lotoLibanaisLoto: (n: number) => `https://www.loto-libanais.com/loto/results/${n}`,
   lotoLibanaisZeed: (n: number) => `https://www.loto-libanais.com/zeed/results/${n}`,
+  lebanonLotoZeed: (n: number) => `https://www.lebanon-loto.com/lottery/zeed/draw/${n}`,
   lotteryGuruLatest: () => 'https://lotteryguru.com/lebanon-lottery-results/lb-loto',
   lotteryGuruHistory: () => 'https://lotteryguru.com/lebanon-lottery-results/lb-loto/lb-loto-results-history',
 };
 
-const failed = (err: unknown): SourceResult => ({ status: 'invalid', reason: `fetch failed: ${(err as Error).message}` });
+const failed = (err: unknown) => ({ status: 'invalid' as const, reason: `fetch failed: ${(err as Error).message}` });
 
 /** Primary source: lebanon-lotto.com (1 subrequest per draw). */
 export class LebanonLottoSource implements IResultsSource, IZeedDividendsSource, IDrawsIndexSource {
@@ -79,6 +84,20 @@ export class LotoLibanaisSource implements IResultsSource {
         result.draw.zeedTop = zeed.zeed.zeedTop;
       }
       return result; // zeed stays null while the Zeed page isn't out: that can't confirm a draw
+    } catch (err) {
+      return failed(err);
+    }
+  }
+}
+
+/** The 4/3/2-digit Zeed prizes of any draw: lebanon-loto.com, one "t" (1 subrequest per draw). */
+export class LebanonLotoZeedSource implements ISmallZeedPrizesSource {
+  constructor(private readonly http: IHttpClient) {}
+
+  async fetchPrizes(draw: DrawResult): Promise<SmallZeedPrizesResult> {
+    try {
+      const { body } = await this.http.getText(RESULTS_URLS.lebanonLotoZeed(draw.drawNumber));
+      return parseLebanonLotoZeedPage(body, draw);
     } catch (err) {
       return failed(err);
     }

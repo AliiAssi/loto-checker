@@ -1,4 +1,5 @@
 import type { DrawEntry } from '../../domain/schedule';
+import type { ZeedPrizes } from '../../domain/types';
 import type { DrawCheckOutcome } from '../../enums/draw-check-outcome';
 import type { DrawCheck, StoredDraw, StoredDrawStatus } from '../models/draw.model';
 
@@ -9,7 +10,11 @@ export interface IDrawRepository {
   listByStatus(status: StoredDrawStatus, limit: number, order?: 'newest' | 'oldest'): Promise<StoredDraw[]>;
   /** Stored draw numbers in [from, to]. */
   numbersBetween(from: number, to: number): Promise<number[]>;
+  /** Draws that still have tickets to check, newest first. */
+  withUncheckedTickets(limit: number): Promise<StoredDraw[]>;
   save(draw: StoredDraw): Promise<void>;
+  /** Changes only the Zeed prizes of a stored draw, so it can't undo a status change made meanwhile. */
+  setZeedPrizes(drawNumber: number, prizes: ZeedPrizes): Promise<void>;
   delete(drawNumber: number): Promise<void>;
 }
 

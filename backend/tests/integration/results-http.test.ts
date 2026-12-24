@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app';
 import type { Bindings } from '../../src/core/env';
+import { RESULTS_URLS } from '../../src/infrastructure/clients/results/results-sources';
 import { buildTestContainer } from '../helpers/container';
 import { createTestD1, type TestD1 } from '../helpers/d1';
 import { type FakeHttpClient, realSitesToday } from '../helpers/fixtures';
@@ -87,6 +88,20 @@ describe('backfill, then read the draw', () => {
 
     const latest = await call('/v1/draws/latest');
     expect(((await latest.json()) as { draw: { drawNumber: number } }).draw.drawNumber).toBe(2474);
+  });
+
+  it('Zeed prizes that were not read for the draw are null, never filled in', async () => {
+    http.set(RESULTS_URLS.lebanonLottoZeedIndex(), new Error('timeout')).set(RESULTS_URLS.lebanonLotoZeed(2474), new Error('timeout'));
+    await call('/admin/backfill?from=2474&to=2474', asAdmin());
+    const { draw } = (await (await call('/v1/draws/2474')).json()) as {
+      draw: { zeedPrizes: { tier: number; amountLbp: number | null; amount: string | null }[] };
+    };
+    expect(draw.zeedPrizes.map((p) => [p.tier, p.amountLbp, p.amount])).toEqual([
+      [5, 533_333_333, '533,333,333 ل.ل.'],
+      [4, null, null],
+      [3, null, null],
+      [2, null, null],
+    ]);
   });
 
   it('the draw checks log is readable by the admin', async () => {

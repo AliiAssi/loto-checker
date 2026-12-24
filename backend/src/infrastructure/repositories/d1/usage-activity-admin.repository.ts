@@ -64,11 +64,12 @@ export class D1UsageRepository implements IUsageRepository {
 export class D1ActivityRepository implements IActivityRepository {
   constructor(private readonly db: D1Database) {}
 
-  async add(e: ActivityEntry): Promise<void> {
-    await this.db
-      .prepare('INSERT INTO activity (user_id, type, payload_json, created_at) VALUES (?, ?, ?, ?)')
-      .bind(e.userId, e.type, e.payload ? JSON.stringify(e.payload) : null, e.createdAt)
-      .run();
+  async add(entries: ActivityEntry[]): Promise<void> {
+    if (entries.length === 0) return;
+    const insert = this.db.prepare('INSERT INTO activity (user_id, type, payload_json, created_at) VALUES (?, ?, ?, ?)');
+    await this.db.batch(
+      entries.map((e) => insert.bind(e.userId, e.type, e.payload ? JSON.stringify(e.payload) : null, e.createdAt)),
+    );
   }
 
   async list(o: { limit: number; beforeId?: number; type?: ActivityType; userId?: string }): Promise<ActivityEntry[]> {

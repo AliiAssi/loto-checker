@@ -40,6 +40,10 @@ export interface TicketResult {
   notifiedVerdict: Verdict | null;
 }
 
+/** A waiting ticket to check against a stored draw, with what its owner was already told about that draw. */
+export type UncheckedTicket = Pick<Ticket, 'id' | 'userId' | 'zeed' | 'lines' | 'createdAt' | 'updatedAt'> &
+  Pick<TicketResult, 'notifiedAt' | 'notifiedVerdict'>;
+
 export interface TicketRow {
   id: string;
   user_id: string;

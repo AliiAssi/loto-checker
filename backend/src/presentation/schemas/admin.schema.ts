@@ -1,10 +1,26 @@
 import { z } from 'zod';
+import { LOTO } from '../../domain/constants';
 import { DRAW_CHECK_OUTCOMES } from '../../enums/draw-check-outcome';
+import { DRAW_OUTLOOKS } from '../../enums/draw-outlook';
 
 /** POST /admin/backfill?from=2470&to=2475 */
 export const backfillQuerySchema = z.object({
   from: z.coerce.number().int().positive(),
   to: z.coerce.number().int().positive(),
+});
+
+/** POST /admin/repair-zeed-prizes?from=2470&to=2475&apply=true */
+export const zeedPrizeRepairQuerySchema = backfillQuerySchema.extend({ apply: z.stringbool().default(false) });
+
+/** POST /admin/pick: numbers for the next draw, from predictor/pick.py */
+export const pickBodySchema = z.object({
+  drawNumber: z.number().int().positive(),
+  main: z
+    .array(z.number().int().min(LOTO.MIN_NUMBER).max(LOTO.MAX_NUMBER))
+    .length(LOTO.DRAWN_MAIN)
+    .refine((numbers) => new Set(numbers).size === numbers.length, 'numbers must be different')
+    .transform((numbers) => [...numbers].sort((a, b) => a - b)),
+  outlook: z.object({ level: z.enum(DRAW_OUTLOOKS), paysBack: z.number().int().positive() }).optional(),
 });
 
 /** GET /admin/draw-checks?limit=50&outcome=conflict,source_error */

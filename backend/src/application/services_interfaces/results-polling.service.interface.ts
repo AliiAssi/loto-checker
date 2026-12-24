@@ -14,7 +14,10 @@ export interface MaintenanceReport {
   prunedChecks: number;
 }
 
-/** What the cron jobs and the admin endpoints run. Each run does a small, bounded amount of work. */
+/**
+ * What the cron jobs and the admin endpoints run. Each run does a small, bounded amount of work, and
+ * ends by checking tickets that earlier runs left behind.
+ */
 export interface IResultsPollingService {
   /** Check the draws that are due: the next draw once its time has passed, plus unconfirmed ones. */
   poll(now: Date): Promise<PollReport>;

@@ -1,0 +1,12 @@
+[project]
+name = "loto-predictor"
+version = "0.1.0"
+description = "Tests prediction models on past Lebanese Loto draws, picks tickets that few people play, and says which draws pay back more"
+requires-python = ">=3.13"
+dependencies = ["joblib", "numpy", "scikit-learn>=1.10"]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.uv]
+package = false
