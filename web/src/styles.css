@@ -297,6 +297,15 @@ button.ball { font: inherit; font-weight: 700; cursor: pointer; }
 .stub.waiting_draw { border-color: var(--cedar); }
 .stub .meta { color: var(--muted); font-size: var(--small); }
 .badge { font-size: var(--small); font-weight: 700; white-space: nowrap; }
+/* On a phone there is no room for the result beside 6 numbers: it goes beside the title, and they get a line of their own. */
+@media (max-width: 520px) {
+  .stub { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; }
+  .stub > div { display: contents; }
+  .stub .meta, .stub .balls { grid-column: 1 / -1; }
+  .stub .badge { grid-area: 1 / 2; }
+  .stub .balls { display: grid; grid-template-columns: repeat(6, minmax(0, 38px)); justify-self: start; }
+  .stub .ball { width: auto; height: auto; aspect-ratio: 1; line-height: 1; }
+}
 
 /* ---- Reading overlay ------------------------------------------------------------------ */
 
