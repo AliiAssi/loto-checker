@@ -6,6 +6,8 @@ The app reads the numbers from the photo, compares them with the draw results an
 
 It was built for people who find small print and complicated apps hard to use, so the text is large, the buttons are big and each screen asks for one thing.
 
+[![Deploy](https://github.com/AliiAssi/loto-checker/actions/workflows/deploy.yml/badge.svg)](https://github.com/AliiAssi/loto-checker/actions/workflows/deploy.yml)
+
 **Website:** https://loto-checker.ticket-checker-backend.workers.dev
 
 ## What's in the repo
@@ -15,6 +17,7 @@ It was built for people who find small print and complicated apps hard to use, s
 | `backend` | API, ticket reading, draw results, notifications | Cloudflare Workers, Hono, D1 |
 | `web` | Website and admin dashboard | React, Vite |
 | `mobile` | Android app | React Native, Expo |
+| `predictor` | Daily number suggestion, sent after each new draw | Python, NumPy |
 
 The game rules live only in the backend. The website and the app display what it returns.
 
@@ -23,6 +26,10 @@ The game rules live only in the backend. The website and the app display what it
 1. Two vision models read the photo separately. If they disagree, a third one decides. Anything still unclear is shown to the user to confirm.
 2. Draw results come from two independent websites. A result counts as confirmed only when both agree.
 3. The app never says "you didn't win" on an unconfirmed result, and it always reminds people to check at a sales point before throwing a ticket away.
+
+## Number suggestions
+
+No numbers are more likely to win than others, and the `predictor` code checks this against past draws. So the daily suggestion doesn't claim better odds. It picks a ticket that few other people are likely to play, which means a win would be shared with fewer people. A GitHub Actions job reads the new results each morning and sends the suggestion to the app.
 
 ## Running it locally
 
