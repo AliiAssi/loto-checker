@@ -185,7 +185,6 @@ function ConfirmView({ ticket, onConfirmed }: { ticket: TicketDetailDto; onConfi
                   maxLength={2}
                   inputMode="numeric"
                   className="ball uncertain"
-                  style={{ textAlign: 'center', font: 'inherit', fontWeight: 700 }}
                   defaultValue={n}
                   onBlur={(e) => {
                     setCell(i, j, e.target.value);

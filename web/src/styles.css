@@ -88,6 +88,14 @@ a { color: var(--cedar); font-weight: 600; }
   border-radius: 999px;
 }
 .topnav a.active { background: var(--cedar-dark); }
+/* On a phone, a menu that doesn't fit beside the name goes onto a line of its own, all of it. */
+@media (max-width: 520px) {
+  .topbar-inner { flex-wrap: wrap; row-gap: 8px; }
+  .wordmark { font-size: 21px; }
+  .wordmark .mark { width: 30px; height: 30px; }
+  .topnav, .topnav a { flex: auto; text-align: center; }
+  .topnav a { padding: 6px 9px; }
+}
 
 .page {
   max-width: 560px;
@@ -219,14 +227,18 @@ a { color: var(--cedar); font-weight: 600; }
 /* ---- Balls ---------------------------------------------------------------------------- */
 
 .balls { display: flex; flex-wrap: wrap; gap: 10px; direction: ltr; justify-content: center; }
+/* Up to 7 numbers stay on one line: where there is no room for them, the balls get smaller. */
+.balls:not(:has(> :nth-child(8))) { flex-wrap: nowrap; column-gap: min(10px, 2.2%); }
 .ball {
   width: 54px;
-  height: 54px;
+  min-width: 0;
+  aspect-ratio: 1;
   border-radius: 50%;
   display: grid;
   place-items: center;
   font-size: 22px;
   font-weight: 700;
+  line-height: 1;
   background: var(--paper);
   color: var(--ink);
   border: 3px solid var(--ink);
@@ -237,8 +249,9 @@ a { color: var(--cedar); font-weight: 600; }
 .ball.drawn { background: var(--ink); border-color: var(--ink); color: #fff; }
 .ball.uncertain { background: var(--uncertain); border-color: #b89400; }
 .ball.invalid { border-color: var(--danger); box-shadow: 0 0 0 3px var(--danger); }
-.ball.small { width: 38px; height: 38px; font-size: 16px; border-width: 2px; }
-button.ball { font: inherit; font-weight: 700; cursor: pointer; }
+.ball.small { width: 38px; font-size: 16px; border-width: 2px; }
+button.ball, input.ball { font: inherit; font-weight: 700; line-height: 1; padding: 0; text-align: center; }
+button.ball { cursor: pointer; }
 
 /* The one orchestrated moment: on a result, the balls drop in one after another. */
 @keyframes drop {
@@ -272,9 +285,6 @@ button.ball { font: inherit; font-weight: 700; cursor: pointer; }
 }
 .next-pick .draw { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: 12px; }
 .next-pick .muted { font-size: var(--small); }
-/* All 6 on one line: on a narrow phone, the balls get smaller. */
-.next-pick .balls { flex-wrap: nowrap; gap: min(10px, 2%); }
-.next-pick .ball { min-width: 0; height: auto; aspect-ratio: 1; line-height: 1; }
 
 /* ---- History -------------------------------------------------------------------------- */
 
@@ -299,12 +309,11 @@ button.ball { font: inherit; font-weight: 700; cursor: pointer; }
 .badge { font-size: var(--small); font-weight: 700; white-space: nowrap; }
 /* On a phone there is no room for the result beside 6 numbers: it goes beside the title, and they get a line of their own. */
 @media (max-width: 520px) {
-  .stub { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; }
+  .stub { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; }
   .stub > div { display: contents; }
   .stub .meta, .stub .balls { grid-column: 1 / -1; }
   .stub .badge { grid-area: 1 / 2; }
-  .stub .balls { display: grid; grid-template-columns: repeat(6, minmax(0, 38px)); justify-self: start; }
-  .stub .ball { width: auto; height: auto; aspect-ratio: 1; line-height: 1; }
+  .stub .balls { justify-self: start; max-width: 100%; }
 }
 
 /* ---- Reading overlay ------------------------------------------------------------------ */
@@ -354,12 +363,9 @@ td .muted, .muted { color: var(--muted); }
 .wordmark, .nowrap { white-space: nowrap; }
 
 @media (max-width: 420px) {
-  .wordmark { font-size: 21px; }
-  .wordmark .mark { width: 30px; height: 30px; }
-  .topnav a { padding: 6px 9px; }
   .page.wide .tabs { gap: 0; }
   .page.wide .tabs button { padding-inline: 4px; font-size: var(--small); }
-  .ball { width: 46px; height: 46px; font-size: 19px; }
+  .ball { width: 46px; font-size: 19px; }
   .big-action { min-height: 104px; }
 }
 
