@@ -11,6 +11,7 @@ import { TicketResultsService } from '../application/services/ticket-results.ser
 import { TicketService } from '../application/services/ticket.service';
 import { VisionConsensusService } from '../application/services/vision-consensus.service';
 import { ZeedPrizeRepairService } from '../application/services/zeed-prize-repair.service';
+import { GitHubRunVerifier } from '../infrastructure/clients/github/github-run.verifier';
 import { GoogleIdTokenVerifier } from '../infrastructure/clients/google/google-id-token.verifier';
 import { FetchHttpClient } from '../infrastructure/clients/http-client';
 import { ExpoPushClient } from '../infrastructure/clients/push/expo-push.client';
@@ -26,6 +27,7 @@ import {
   D1DrawCheckRepository,
   D1DrawRepository,
 } from '../infrastructure/repositories/d1/draw.repository';
+import { D1PickRepository } from '../infrastructure/repositories/d1/pick.repository';
 import { D1ProviderHealthRepository } from '../infrastructure/repositories/d1/provider-health.repository';
 import { D1TicketRepository, D1TicketResultRepository } from '../infrastructure/repositories/d1/ticket.repository';
 import {
@@ -74,6 +76,7 @@ export function registerClients(container: AppContainer): void {
     'googleVerifier',
     (c) => new GoogleIdTokenVerifier({ audiences: c.resolve('config').api.googleClientIds }),
   );
+  container.singleton('githubRunVerifier', (c) => new GitHubRunVerifier(c.resolve('config').picks));
   container.singleton('passwordHasher', (c) => {
     const { pepper, iterations } = c.resolve('config').api.password;
     return pepper ? new Pbkdf2PasswordHasher({ pepper, iterations }) : null;
@@ -96,6 +99,7 @@ export function registerRepositories(container: AppContainer): void {
   container.singleton('ticketResultRepository', (c) => new D1TicketResultRepository(c.resolve('db')));
   container.singleton('usageRepository', (c) => new D1UsageRepository(c.resolve('db')));
   container.singleton('activityRepository', (c) => new D1ActivityRepository(c.resolve('db')));
+  container.singleton('pickRepository', (c) => new D1PickRepository(c.resolve('db')));
   container.singleton('adminRepository', (c) => new D1AdminRepository(c.resolve('db')));
 }
 
@@ -117,11 +121,13 @@ export function registerServices(container: AppContainer): void {
     (c) =>
       new PickService({
         push: c.resolve('pushSender'),
+        picks: c.resolve('pickRepository'),
         draws: c.resolve('drawRepository'),
         users: c.resolve('userRepository'),
         sessions: c.resolve('sessionRepository'),
         activity: c.resolve('activityService'),
-        adminEmails: c.resolve('config').api.adminEmails,
+        matching: c.resolve('matchingService'),
+        config: c.resolve('config').picks,
         logger: c.resolve('logger').child('push'),
       }),
   );
@@ -246,6 +252,7 @@ export function registerServices(container: AppContainer): void {
         drawChecks: c.resolve('drawCheckRepository'),
         providerHealth: c.resolve('providerHealthRepository'),
         activity: c.resolve('activityService'),
+        picks: c.resolve('pickService'),
         config: c.resolve('config').api,
       }),
   );

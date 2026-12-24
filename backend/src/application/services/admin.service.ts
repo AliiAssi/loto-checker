@@ -22,7 +22,7 @@ import type {
 import type { IProviderHealthRepository } from '../../infrastructure/repositories_interfaces/provider-health.repository.interface';
 import { type UserDto, toUserDto } from '../dto/api.dto';
 import { AppError, NotFoundError } from '../exceptions';
-import type { IActivityService, IAdminService } from '../services_interfaces/api.services.interface';
+import type { IActivityService, IAdminService, IPickService } from '../services_interfaces/api.services.interface';
 
 export interface AdminServiceDeps {
   admin: IAdminRepository;
@@ -32,6 +32,7 @@ export interface AdminServiceDeps {
   drawChecks: IDrawCheckRepository;
   providerHealth: IProviderHealthRepository;
   activity: IActivityService;
+  picks: IPickService;
   config: ApiConfig;
 }
 
@@ -104,9 +105,9 @@ export class AdminService implements IAdminService {
     }));
   }
 
-  /** Everything that may need the admin: stuck tickets, results-site trouble, AI models down, failed pushes. */
+  /** Everything that may need the admin: stuck tickets, results-site trouble, AI models down, failed pushes, a late pick. */
   async problems(now: Date) {
-    const [stale, drawIssues, unconfirmed, health, notifyFailed, unavailable, capHits] = await Promise.all([
+    const [stale, drawIssues, unconfirmed, health, notifyFailed, unavailable, capHits, latePick] = await Promise.all([
       this.d.admin.staleNeedsConfirm(new Date(now.getTime() - 2 * 3_600_000).toISOString(), 20),
       this.d.drawChecks.recent(20, ['conflict', 'source_error']),
       this.d.draws.listByStatus('single_source', 10),
@@ -114,6 +115,7 @@ export class AdminService implements IAdminService {
       this.d.activity.list({ limit: 20, type: 'notify_failed' }),
       this.d.activity.list({ limit: 20, type: 'scan_unavailable' }),
       this.d.activity.list({ limit: 5, type: 'global_cap' }),
+      this.d.picks.late(now),
     ]);
     return {
       ticketsStuckOnConfirm: stale,
@@ -130,6 +132,7 @@ export class AdminService implements IAdminService {
       failedNotifications: notifyFailed,
       scansNoModelAnswered: unavailable,
       dailyCapReached: capHits,
+      latePicks: latePick ? [latePick] : [],
     };
   }
 }

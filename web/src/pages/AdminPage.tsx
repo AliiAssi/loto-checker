@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate } from 'react-router';
 import { Layout } from '../components/Layout';
-import { type ActivityEntry, type ApiError, api } from '../lib/api';
+import { type ActivityEntry, type ApiError, type PicksDto, api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 
-type Tab = 'customers' | 'activity' | 'wins' | 'problems';
+type Tab = 'customers' | 'activity' | 'wins' | 'picks' | 'problems';
 
 // Dates stay left-to-right inside the Arabic text (e.g. "15/12 08:07").
 const when = (iso: string | null | undefined) => {
@@ -70,6 +70,7 @@ export function AdminPage() {
       if (t === 'customers') show((await api.admin.users()).users);
       if (t === 'activity') show((await api.admin.activity()).activity);
       if (t === 'wins') show((await api.admin.wins()).wins);
+      if (t === 'picks') show(await api.admin.picks());
       if (t === 'problems') show(await api.admin.problems());
     } catch (e) {
       setError((e as ApiError).display);
@@ -112,6 +113,7 @@ export function AdminPage() {
             ['customers', 'الزبائن'],
             ['activity', 'النشاط'],
             ['wins', 'الربح'],
+            ['picks', 'الاقتراحات'],
             ['problems', 'مشاكل'],
           ] as const
         ).map(([t, label]) => (
@@ -161,6 +163,8 @@ export function AdminPage() {
         />
       )}
 
+      {tab === 'picks' && data && <Picks data={data} />}
+
       {tab === 'problems' && data && !Array.isArray(data) && <Problems data={data} />}
     </Layout>
   );
@@ -169,7 +173,9 @@ export function AdminPage() {
 function Stat({ value, label }: { value: string | number; label: string }) {
   return (
     <div className="stat">
-      <div className="value mono">{value}</div>
+      <div className="value">
+        <bdi>{value}</bdi>
+      </div>
       <div className="label">{label}</div>
     </div>
   );
@@ -201,8 +207,72 @@ function Table({ head, rows }: { head: string[]; rows: unknown[][] }) {
   );
 }
 
+const LEVEL_AR = { weak: 'ضعيف', usual: 'عادي', good: 'منيح' };
+const billions = (lbp: number) => `${Math.round(lbp / 1e9)} مليار`;
+const reached = (phones: number) =>
+  phones === 0 ? 'ما وصل لحدا' : phones === 1 ? 'وصل لتلفون واحد' : phones === 2 ? 'وصل لتلفونين' : `وصل لـ ${phones} تلفونات`;
+
+/** The predictor's numbers: for the next draw, and how the earlier ones did. */
+function Picks({ data: { next, past, total } }: { data: PicksDto }) {
+  const pick = next?.pick;
+  const outlook = pick?.outlook;
+  return (
+    <>
+      {next && !pick && (
+        <p className={next.lateUrl ? 'notice warn' : 'notice'}>
+          أرقام سحب {next.drawNumber} ({next.day}) {next.lateUrl ? <Late url={next.lateUrl} /> : 'بتوصل الصبح حوالي الساعة 10.'}
+        </p>
+      )}
+      {next && pick && (
+        <div className="stats wide">
+          <Stat value={next.drawNumber} label={`السحب الجاي، ${next.day}`} />
+          <Stat value={pick.main.join(' ')} label="الأرقام المقترحة" />
+          <Stat value={outlook ? `سحب ${LEVEL_AR[outlook.level]}` : '–'} label="التقييم: ضعيف، عادي أو منيح" />
+          <Stat value={outlook ? `${outlook.paysBack} / 100` : '–'} label="شو بيرجع بالمعدّل بعد الضريبة" />
+          <Stat
+            value={outlook ? billions(outlook.jackpotLbp) : 'ما انعلنت بعد'}
+            label={`الجايزة الكبيرة${outlook && outlook.level !== 'good' ? `. السحب بيصير منيح من ${billions(outlook.goodFromLbp)}` : ''}`}
+          />
+          <Stat
+            value={reached(pick.phones)}
+            label={pick.sentAt ? `الإشعار: ${pick.sentTo.join('، ')} ${when(pick.sentAt)}` : 'الإشعار بيرجع يجرّب كل يوم الصبح لحد السحب'}
+          />
+        </div>
+      )}
+      <h2>الاقتراحات السابقة</h2>
+      <Table
+        head={['السحب', 'الأرقام', 'التقييم', 'كم رقم صح', 'شو ربحت الورقة']}
+        rows={past.map((p) => [
+          p.drawNumber,
+          <span className="mono nowrap">{p.main.join(' ')}</span>,
+          p.level ? LEVEL_AR[p.level] : '–',
+          p.matched === null ? '–' : `${p.matched} من 6`,
+          p.result,
+        ])}
+      />
+      {total && (
+        <p>
+          لو لعبت كل الاقتراحات السابقة ({total.draws}): بتكون دفعت {total.paid} وربحت {total.won} قبل الضريبة.
+        </p>
+      )}
+    </>
+  );
+}
+
+function Late({ url }: { url: string }) {
+  return (
+    <>
+      تأخّرت. بيرجع يجرّب لحالو كل يوم الصبح.{' '}
+      <a href={url} target="_blank" rel="noreferrer">
+        شوف ليش
+      </a>
+    </>
+  );
+}
+
 function Problems({ data }: { data: Record<string, any> }) {
-  const groups: [string, unknown[], (x: any) => string][] = [
+  const groups: [string, unknown[], (x: any) => React.ReactNode][] = [
+    ['الأرقام المقترحة', data.latePicks, (x) => <>سحب {x.drawNumber} <Late url={x.url} /></>],
     ['مواقع النتائج: اختلاف أو عطل', data.resultsSiteIssues, (x) => `سحب ${x.drawNumber}: ${x.outcome} (${when(x.checkedAt)})`],
     ['سحوبات بمصدر واحد (غير مؤكدة)', data.unconfirmedDraws, (x) => `سحب ${x.drawNumber} (${x.drawDate})`],
     ['قارئات ذكاء اصطناعي واقفة مؤقتاً', data.aiModelsOnCooldown, (x) => `${x.model} لحد ${when(x.until)}: ${x.lastError ?? ''}`],

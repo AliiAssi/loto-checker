@@ -8,6 +8,8 @@ export interface IDrawRepository {
   latest(): Promise<StoredDraw | null>;
   /** Newest first by default. */
   listByStatus(status: StoredDrawStatus, limit: number, order?: 'newest' | 'oldest'): Promise<StoredDraw[]>;
+  /** Stored draws in [from, to]. */
+  between(from: number, to: number): Promise<StoredDraw[]>;
   /** Stored draw numbers in [from, to]. */
   numbersBetween(from: number, to: number): Promise<number[]>;
   /** Draws that still have tickets to check, newest first. */

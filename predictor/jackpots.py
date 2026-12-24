@@ -95,6 +95,10 @@ class History:
         return (self.small_prizes + (1 - TAX) * taxed) / self.played
 
 
+def ticket_price(past: Past) -> int:
+    return round(History(past, None).price[-1])
+
+
 def next_outlook(past: Past) -> Outlook | None:
     """None when the next jackpot is not announced yet, or collect.py was not run since."""
     jackpot = load_next_jackpot(int(past.draws[-1]) + 1)

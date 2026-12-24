@@ -7,6 +7,7 @@ import type { AppEnv } from './presentation/app-env';
 import { accountController } from './presentation/controllers/account.controller';
 import { adminDashboardController } from './presentation/controllers/admin-dashboard.controller';
 import { adminController } from './presentation/controllers/admin.controller';
+import { automationController } from './presentation/controllers/automation.controller';
 import { drawsController } from './presentation/controllers/draws.controller';
 import { healthController } from './presentation/controllers/health.controller';
 import { ticketsController } from './presentation/controllers/tickets.controller';
@@ -35,6 +36,7 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
   app.route('/v1', accountController);
   app.route('/v1', ticketsController);
   app.route('/admin', adminController);
+  app.route('/automation', automationController);
 
   app.notFound((c) => c.json({ error: { code: 'not_found', message: 'Not found' } }, 404));
   app.onError(errorHandler);

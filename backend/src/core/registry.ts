@@ -16,6 +16,7 @@ import type {
 } from '../application/services_interfaces/api.services.interface';
 import type { IHttpClient } from '../infrastructure/clients/http-client';
 import type {
+  IGitHubRunVerifier,
   IGoogleIdTokenVerifier,
   IPushSender,
 } from '../infrastructure/clients_interfaces/identity-push.interface';
@@ -32,6 +33,7 @@ import type {
   IActivityRepository,
   IAdminRepository,
   IAuthAttemptRepository,
+  IPickRepository,
   ISessionRepository,
   ITicketRepository,
   ITicketResultRepository,
@@ -69,6 +71,7 @@ export interface Registry {
   // Other outside services
   visionProviders: IVisionProvider[];
   googleVerifier: IGoogleIdTokenVerifier;
+  githubRunVerifier: IGitHubRunVerifier;
   pushSender: IPushSender;
   /** null when PASSWORD_PEPPER isn't set. */
   passwordHasher: IPasswordHasher | null;
@@ -85,6 +88,7 @@ export interface Registry {
   ticketResultRepository: ITicketResultRepository;
   usageRepository: IUsageRepository;
   activityRepository: IActivityRepository;
+  pickRepository: IPickRepository;
   adminRepository: IAdminRepository;
 
   // Services

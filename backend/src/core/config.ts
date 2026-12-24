@@ -79,12 +79,17 @@ export const envSchema = z.object({
   PASSWORD_HASH_ITERATIONS: positiveInt(50_000),
   LOGIN_MAX_FAILURES: positiveInt(10),
   LOGIN_WINDOW_MINUTES: positiveInt(15),
+  /** The GitHub workflow that may send the predictor's numbers, and its repository's ID. Without both, nothing can. */
+  PICK_WORKFLOW: z.string().default(''),
+  PICK_REPOSITORY_ID: z.string().default(''),
   // Secrets.
   GEMINI_API_KEY: z.string().min(1).optional(),
   GROQ_API_KEY: z.string().min(1).optional(),
   OPENROUTER_API_KEY: z.string().min(1).optional(),
   /** Comma-separated: these Google accounts get the admin role at sign-in. */
   ADMIN_EMAILS: z.string().default(''),
+  /** Comma-separated: these accounts get the predictor's numbers on their phones, like the admins. */
+  PICK_EMAILS: z.string().default(''),
   EXPO_ACCESS_TOKEN: z.string().min(1).optional(),
   /** Secret mixed into every password hash. Without it, email + password sign-in is off. */
   PASSWORD_PEPPER: z.string().min(32, 'must be at least 32 characters').optional(),
@@ -104,6 +109,7 @@ export interface AppConfig {
   results: ResultsConfig;
   vision: VisionConfig;
   api: ApiConfig;
+  picks: PicksConfig;
   /** null when no ADMIN_TOKEN secret is set: /admin then refuses everything. */
   adminToken: string | null;
 }
@@ -129,6 +135,15 @@ export interface ApiConfig {
     maxFailures: number;
     windowMinutes: number;
   };
+}
+
+/** The predictor's numbers for the next draw, sent by a GitHub workflow. */
+export interface PicksConfig {
+  /** "owner/repo/.github/workflows/file.yml@refs/heads/main" */
+  workflow: string;
+  repositoryId: string;
+  /** Lower-case: whose phones get them, the admins' included. */
+  emails: string[];
 }
 
 const list = (value: string, lower = false) =>
@@ -237,6 +252,11 @@ export function loadConfig(env: Bindings): AppConfig {
         maxFailures: v.LOGIN_MAX_FAILURES,
         windowMinutes: v.LOGIN_WINDOW_MINUTES,
       },
+    },
+    picks: {
+      workflow: v.PICK_WORKFLOW,
+      repositoryId: v.PICK_REPOSITORY_ID,
+      emails: list(`${v.ADMIN_EMAILS},${v.PICK_EMAILS}`, true),
     },
     adminToken: v.ADMIN_TOKEN ?? null,
   };

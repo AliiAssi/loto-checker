@@ -49,6 +49,14 @@ export class D1DrawRepository implements IDrawRepository {
     return results.map(toStoredDraw);
   }
 
+  async between(from: number, to: number): Promise<StoredDraw[]> {
+    const { results } = await this.db
+      .prepare('SELECT * FROM draws WHERE draw_number BETWEEN ? AND ?')
+      .bind(from, to)
+      .all<DrawRow>();
+    return results.map(toStoredDraw);
+  }
+
   async numbersBetween(from: number, to: number): Promise<number[]> {
     const { results } = await this.db
       .prepare('SELECT draw_number FROM draws WHERE draw_number BETWEEN ? AND ? ORDER BY draw_number')

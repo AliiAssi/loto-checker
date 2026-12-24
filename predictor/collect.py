@@ -1,7 +1,7 @@
 """Download past Loto and Zeed draws, who won how much, and the next jackpot, from the web into data/.
 
     uv run collect.py              add whatever is new
-    uv run collect.py --pages 50   read at most 50 Zeed pages this time
+    uv run collect.py --pages 50   read at most 50 Zeed pages this time (0: no Zeed, which the pick does not need)
 
 The Loto numbers and the older winner counts come from two public datasets. Newer draws are read one
 page at a time from lebanon-loto.com, and so is Zeed, which has no dataset. The next jackpot comes
@@ -195,4 +195,5 @@ if __name__ == "__main__":
     DATA.mkdir(exist_ok=True)  # not on GitHub, so a fresh copy of the project has none
     loto = collect_loto()
     collect_next_jackpot(loto[-1]["draw"])
-    collect_zeed(loto, args.pages)
+    if args.pages:
+        collect_zeed(loto, args.pages)

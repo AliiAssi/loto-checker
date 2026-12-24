@@ -11,7 +11,7 @@ import { parseOrThrow } from '../validate';
 
 /**
  * /v1/admin: the web admin dashboard (Google sign-in with the admin role).
- * Sign-ups and activity, wins, and problems needing help.
+ * Sign-ups and activity, wins, the predictor's picks, and problems needing help.
  */
 export const adminDashboardController = new Hono<AppEnv>()
   .use('*', requireUser, requireAdmin)
@@ -40,4 +40,5 @@ export const adminDashboardController = new Hono<AppEnv>()
       .wins({ limit, ...(draw !== undefined ? { drawNumber: draw } : {}) });
     return c.json({ wins });
   })
+  .get('/picks', async (c) => c.json(await c.var.container.resolve('pickService').report(new Date())))
   .get('/problems', async (c) => c.json(await c.var.container.resolve('adminService').problems(new Date())));

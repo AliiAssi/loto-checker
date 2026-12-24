@@ -186,7 +186,7 @@ const DRAW_OUTLOOK_AR: Record<DrawOutlook, string> = {
 };
 
 /**
- * The admins' push with the predictor's numbers: ones that few people play. They win as often as any others, and it
+ * The push with the predictor's numbers: ones that few people play. They win as often as any others, and it
  * must never sound otherwise. What changes is how many people share the prize, and how big the jackpot is.
  */
 export function pickPushAr(

@@ -1,0 +1,47 @@
+# Every morning: read the new results from the web and, after a new draw, send the app the numbers suggested
+# for the next one (predictor/pick.py). The app shows them on the admin page and pushes them to a few phones.
+# The API sends each draw once, so a morning without a new draw changes nothing.
+# By hand: Actions → Daily suggestion → Run workflow.
+#
+# Secrets: none. GitHub signs which workflow is running (id-token), and the API lets only this file on main in:
+# see PICK_WORKFLOW in backend/wrangler.toml, and change it there too if this file or the repository is renamed.
+name: Daily suggestion
+
+on:
+  schedule:
+    - cron: '7 10 * * *' # not on the hour, when GitHub is busiest and starts late
+      timezone: Asia/Beirut
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: suggestion
+
+jobs:
+  suggest:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: predictor
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Take the results read so far, to only ask the sites for new ones
+        uses: actions/cache@v6
+        with:
+          path: predictor/data
+          key: results-${{ github.run_id }}
+          restore-keys: results-
+      - name: Read the new results
+        run: uv run --locked --no-dev collect.py --pages 0
+      - name: Suggest numbers for the next draw
+        run: uv run --locked --no-dev pick.py --send
+        env:
+          LOTO_API_URL: https://ticket-checker-api.ticket-checker-backend.workers.dev

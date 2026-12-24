@@ -1,6 +1,8 @@
+import type { DrawOutlook } from '../../enums/draw-outlook';
 import type { TicketStatus } from '../../enums/ticket-status';
 import type { Platform, UserRole, UserStatus } from '../../enums/user';
 import type { Verdict } from '../../enums/verdict';
+import type { PickOutlook } from '../../infrastructure/models/pick.model';
 import type { User } from '../../infrastructure/models/user.model';
 import type { ResultDisplay } from './check-ticket.dto';
 
@@ -136,4 +138,39 @@ export interface ConfirmTicketInput {
   salesPoint?: number | null;
   drawDate?: string | null;
   drawRange?: { from: number; to: number } | null;
+}
+
+/** GET /v1/admin/picks: the predictor's numbers for the next draw, and how the earlier ones did. */
+export interface PicksDto {
+  /** null before any draw is stored. */
+  next: {
+    drawNumber: number;
+    /** e.g. "الاثنين 28/12", going by the usual draw days. */
+    day: string;
+    /** null until the morning after the last draw. */
+    pick: {
+      main: number[];
+      /** null while the jackpot is not announced. */
+      outlook: PickOutlook | null;
+      /** null when no phone got it. */
+      sentAt: string | null;
+      phones: number;
+      /** Emails of the accounts whose phones got it. */
+      sentTo: string[];
+    } | null;
+    /** When the pick should be here by now: where to see why it is not. */
+    lateUrl: string | null;
+  } | null;
+  /** Newest first. */
+  past: {
+    drawNumber: number;
+    main: number[];
+    level: DrawOutlook | null;
+    /** How many of the 6 numbers came out; null while there is no result. */
+    matched: number | null;
+    /** e.g. "400,000 ل.ل." or "ما ربحت". Prizes are before tax. */
+    result: string;
+  }[];
+  /** What playing the past picks would have cost and won, going by confirmed results only. */
+  total: { draws: number; paid: string; won: string } | null;
 }

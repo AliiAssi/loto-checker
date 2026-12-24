@@ -1,15 +1,16 @@
 import type { ActivityType } from '../../enums/activity-type';
-import type { DrawOutlook } from '../../enums/draw-outlook';
 import type { Platform, UserStatus } from '../../enums/user';
 import type { Verdict } from '../../enums/verdict';
 import type { VisionImage } from '../../infrastructure/clients_interfaces/vision-provider.interface';
 import type { ActivityEntry } from '../../infrastructure/models/activity.model';
+import type { NextDrawPick } from '../../infrastructure/models/pick.model';
 import type { Session, User } from '../../infrastructure/models/user.model';
 import type {
   AuthConfigDto,
   ConfirmTicketInput,
   PasswordSignInInput,
   PasswordSignUpInput,
+  PicksDto,
   ScanOutcomeDto,
   SignInInput,
   SignInResult,
@@ -69,18 +70,16 @@ export interface INotificationService {
   send(items: TicketNotification[], phones: Map<string, string[]>, now: Date): Promise<TicketNotification[]>;
 }
 
-/** Numbers for the next draw, made outside the API by the scripts in predictor/. */
-export interface NextDrawPick {
-  drawNumber: number;
-  /** 6 numbers, ascending. */
-  main: number[];
-  /** Missing when the jackpot was not announced yet. `paysBack`: of every 100 LBP played, on average and after tax. */
-  outlook?: { level: DrawOutlook; paysBack: number } | undefined;
-}
-
 export interface IPickService {
-  /** Push a pick to the admins' phones, once per draw. `sent` counts the phones that got it. */
-  notify(pick: NextDrawPick, now: Date): Promise<{ sent: number; alreadySent: boolean }>;
+  /**
+   * Keep a pick, and push it once to the phones of the admins and PICK_EMAILS. `sent` counts the phones that got it.
+   * A draw keeps the numbers it got first: sending it again only adds a jackpot that was not announced before.
+   */
+  receive(pick: NextDrawPick, now: Date): Promise<{ sent: number; alreadySent: boolean }>;
+  /** For the dashboard: the next draw's pick, and how the earlier ones did. */
+  report(now: Date): Promise<PicksDto>;
+  /** The next draw, when its pick should be here by now, and where to see why it is not. */
+  late(now: Date): Promise<{ drawNumber: number; url: string } | null>;
 }
 
 export interface IActivityService {

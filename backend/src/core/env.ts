@@ -46,10 +46,13 @@ export interface Bindings {
   LOGIN_MAX_FAILURES?: string;
   LOGIN_WINDOW_MINUTES?: string;
   PASSWORD_PEPPER?: string;
+  PICK_WORKFLOW?: string;
+  PICK_REPOSITORY_ID?: string;
 
   /** Secrets (wrangler secret put …). */
   ADMIN_TOKEN?: string;
   ADMIN_EMAILS?: string;
+  PICK_EMAILS?: string;
   GEMINI_API_KEY?: string;
   GROQ_API_KEY?: string;
   OPENROUTER_API_KEY?: string;

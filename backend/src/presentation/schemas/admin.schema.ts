@@ -12,7 +12,7 @@ export const backfillQuerySchema = z.object({
 /** POST /admin/repair-zeed-prizes?from=2470&to=2475&apply=true */
 export const zeedPrizeRepairQuerySchema = backfillQuerySchema.extend({ apply: z.stringbool().default(false) });
 
-/** POST /admin/pick: numbers for the next draw, from predictor/pick.py */
+/** POST /automation/pick: numbers for the next draw, from predictor/pick.py */
 export const pickBodySchema = z.object({
   drawNumber: z.number().int().positive(),
   main: z
@@ -20,7 +20,15 @@ export const pickBodySchema = z.object({
     .length(LOTO.DRAWN_MAIN)
     .refine((numbers) => new Set(numbers).size === numbers.length, 'numbers must be different')
     .transform((numbers) => [...numbers].sort((a, b) => a - b)),
-  outlook: z.object({ level: z.enum(DRAW_OUTLOOKS), paysBack: z.number().int().positive() }).optional(),
+  priceLbp: z.number().int().positive(),
+  outlook: z
+    .object({
+      level: z.enum(DRAW_OUTLOOKS),
+      paysBack: z.number().int().positive(),
+      jackpotLbp: z.number().int().positive(),
+      goodFromLbp: z.number().int().positive(),
+    })
+    .optional(),
 });
 
 /** GET /admin/draw-checks?limit=50&outcome=conflict,source_error */

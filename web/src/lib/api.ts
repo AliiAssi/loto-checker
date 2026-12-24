@@ -3,6 +3,7 @@
 import type {
   AuthConfigDto,
   ConfirmTicketInput,
+  PicksDto,
   ScanOutcomeDto,
   SignInResult,
   TicketDetailDto,
@@ -11,7 +12,7 @@ import type {
 } from '../../../backend/src/application/dto/api.dto';
 import type { ActivityEntry } from '../../../backend/src/infrastructure/models/activity.model';
 
-export type { AuthConfigDto, ScanOutcomeDto, SignInResult, TicketDetailDto, TicketSummaryDto, UserDto, ActivityEntry };
+export type { AuthConfigDto, PicksDto, ScanOutcomeDto, SignInResult, TicketDetailDto, TicketSummaryDto, UserDto, ActivityEntry };
 
 export const API_URL = (import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8787').replace(/\/$/, '');
 const TOKEN_KEY = 'loto.session';
@@ -90,6 +91,7 @@ export const api = {
       request<{ user: UserDto }>(`/v1/admin/users/${id}/status`, { method: 'POST', json: { status } }),
     activity: () => request<{ activity: ActivityEntry[] }>('/v1/admin/activity?limit=100'),
     wins: () => request<{ wins: Record<string, any>[] }>('/v1/admin/wins?limit=100'),
+    picks: () => request<PicksDto>('/v1/admin/picks'),
     problems: () => request<Record<string, any>>('/v1/admin/problems'),
   },
 };

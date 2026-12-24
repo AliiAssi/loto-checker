@@ -8,7 +8,7 @@ export interface GoogleIdentity {
 
 export class IdTokenError extends Error {
   constructor(readonly reason: string) {
-    super(`Google ID token rejected: ${reason}`);
+    super(`ID token rejected: ${reason}`);
     this.name = 'IdTokenError';
   }
 }
@@ -16,6 +16,11 @@ export class IdTokenError extends Error {
 export interface IGoogleIdTokenVerifier {
   /** Throws IdTokenError when the token can't be trusted. */
   verify(idToken: string, now: Date): Promise<GoogleIdentity>;
+}
+
+export interface IGitHubRunVerifier {
+  /** Throws IdTokenError unless GitHub signed this token for a run of our own workflow. */
+  verify(token: string, now: Date): Promise<void>;
 }
 
 export interface PushMessage {

@@ -3,6 +3,7 @@ import type { UserStatus } from '../../enums/user';
 import type { Verdict } from '../../enums/verdict';
 import type { ActivityEntry } from '../models/activity.model';
 import type { StoredDraw } from '../models/draw.model';
+import type { NextDrawPick, StoredPick } from '../models/pick.model';
 import type { Ticket, TicketResult, UncheckedTicket } from '../models/ticket.model';
 import type { Session, User } from '../models/user.model';
 
@@ -103,6 +104,16 @@ export interface IActivityRepository {
   add(entries: ActivityEntry[]): Promise<void>;
   /** Newest first; `beforeId` is a cursor. */
   list(options: { limit: number; beforeId?: number; type?: ActivityType; userId?: string }): Promise<ActivityEntry[]>;
+}
+
+/** The predictor's numbers, one pick per draw. */
+export interface IPickRepository {
+  /** Returns the draw's pick as stored: an earlier one stays, and only an outlook it did not have is added. */
+  add(pick: NextDrawPick, now: string): Promise<StoredPick>;
+  /** Newest draw first. */
+  list(limit: number): Promise<StoredPick[]>;
+  /** `to`: one user ID per phone that got it. */
+  markSent(drawNumber: number, to: string[], now: string): Promise<void>;
 }
 
 export interface AdminUserRow {

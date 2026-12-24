@@ -313,6 +313,8 @@ button.ball { font: inherit; font-weight: 700; cursor: pointer; }
 .stat { background: var(--paper); padding: 16px; border-top: 5px solid var(--cedar); }
 .stat .value { font-size: 34px; font-weight: 700; line-height: 1.1; }
 .stat .label { color: var(--muted); font-size: var(--small); }
+.stats.wide { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
+.stats.wide .value { font-size: var(--large); }
 
 .table-wrap { overflow-x: auto; background: var(--paper); }
 table { border-collapse: collapse; width: 100%; font-size: 16px; }
@@ -324,12 +326,14 @@ td .muted, .muted { color: var(--muted); }
 .section { display: flex; flex-direction: column; gap: 12px; }
 .empty { color: var(--muted); padding: 16px; background: var(--paper); }
 
-.wordmark { white-space: nowrap; }
+.wordmark, .nowrap { white-space: nowrap; }
 
 @media (max-width: 420px) {
   .wordmark { font-size: 21px; }
   .wordmark .mark { width: 30px; height: 30px; }
   .topnav a { padding: 6px 9px; }
+  .page.wide .tabs { gap: 0; }
+  .page.wide .tabs button { padding-inline: 4px; font-size: var(--small); }
   .ball { width: 46px; height: 46px; font-size: 19px; }
   .big-action { min-height: 104px; }
 }

@@ -14,6 +14,8 @@ OPENROUTER_API_KEY=
 
 # Google accounts that get the admin role at sign-in (comma-separated).
 ADMIN_EMAILS=
+# Accounts that get the predictor's numbers on their phones, like the admins (comma-separated).
+PICK_EMAILS=
 # The Google OAuth Web client ID (from Google Cloud console → Credentials).
 GOOGLE_CLIENT_IDS=
 # Local development only: POST /admin/dev/session gives a session without Google sign-in.

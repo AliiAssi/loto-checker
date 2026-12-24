@@ -14,7 +14,7 @@ database_name = "ticket-checker"
 database_id = "b8ff99cc-06ee-4156-ba34-20b100991409"
 migrations_dir = "src/infrastructure/migrations"
 
-# Non-secret settings. Secrets (API keys, ADMIN_TOKEN, ADMIN_EMAILS) go in via
+# Non-secret settings. Secrets (API keys, ADMIN_TOKEN, ADMIN_EMAILS, PICK_EMAILS) go in via
 # `wrangler secret put`, and in .dev.vars for local development only.
 [vars]
 APP_VERSION = "0.1.0"
@@ -66,7 +66,7 @@ VISION_UNPROVEN_TYPES_NEED_CONFIRM = "true"
 VISION_MAX_IMAGE_BASE64_CHARS = "6000000"
 
 # Public Web client ID used for Google sign-in on both Android and the web.
-# Secrets: ADMIN_EMAILS, EXPO_ACCESS_TOKEN (optional).
+# Secrets: ADMIN_EMAILS, PICK_EMAILS, EXPO_ACCESS_TOKEN (optional).
 GOOGLE_CLIENT_IDS = "244050642105-04alv14fljs7c3gu8ph1cggaii3foot6.apps.googleusercontent.com"
 # "open": anyone with a Google account can sign up; "approval": new customers wait for the admin.
 SIGNUP_MODE = "open"
@@ -76,3 +76,8 @@ GLOBAL_SCAN_CAP_PER_DAY = "100"
 CLAIM_DEADLINE_MONTHS = "4"
 # Browser origins allowed to call /v1 (the web app): the live site, then local development.
 CORS_ORIGINS = "https://loto-checker.ticket-checker-backend.workers.dev,http://localhost:5173,http://127.0.0.1:5173"
+
+# The predictor's numbers for the next draw (POST /automation/pick) come from a daily GitHub run. GitHub signs
+# which workflow is running, so there is no secret to share: only this file, on main, in this repository gets in.
+PICK_WORKFLOW = "AliiAssi/loto-checker/.github/workflows/suggestion.yml@refs/heads/main"
+PICK_REPOSITORY_ID = "1499882055"
