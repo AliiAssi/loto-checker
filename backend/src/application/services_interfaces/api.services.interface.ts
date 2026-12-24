@@ -8,6 +8,7 @@ import type { Session, User } from '../../infrastructure/models/user.model';
 import type {
   AuthConfigDto,
   ConfirmTicketInput,
+  NextPickDto,
   PasswordSignInInput,
   PasswordSignUpInput,
   PicksDto,
@@ -76,6 +77,8 @@ export interface IPickService {
    * A draw keeps the numbers it got first: sending it again only adds a jackpot that was not announced before.
    */
   receive(pick: NextDrawPick, now: Date): Promise<{ sent: number; alreadySent: boolean }>;
+  /** For the home page: the next draw's pick, until that draw is held. null for accounts that do not get the push. */
+  forUser(user: User, now: Date): Promise<NextPickDto | null>;
   /** For the dashboard: the next draw's pick, and how the earlier ones did. */
   report(now: Date): Promise<PicksDto>;
   /** The next draw, when its pick should be here by now, and where to see why it is not. */

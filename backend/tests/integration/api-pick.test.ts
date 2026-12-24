@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { PicksDto } from '../../src/application/dto/api.dto';
+import type { NextPickDto, PicksDto } from '../../src/application/dto/api.dto';
 import { beirutDay } from '../../src/domain/schedule';
 import type { DrawResult } from '../../src/domain/types';
+import type { User } from '../../src/infrastructure/models/user.model';
 import { ADMIN_EMAIL, ADMIN_TOKEN, type ApiHarness, createApiHarness } from '../helpers/api';
 import { buildTestContainer } from '../helpers/container';
 import { createTestD1, type TestD1 } from '../helpers/d1';
@@ -13,7 +14,7 @@ const PHONE = 'ExponentPushToken[friend-phone]';
 const PICK = { drawNumber: 2474, main: [33, 4, 22, 13, 20, 41], priceLbp: 100_000 };
 const JACKPOT = { jackpotLbp: 121_000_000_000, goodFromLbp: 160_400_000_000 };
 const USUAL = { level: 'usual', paysBack: 39, ...JACKPOT };
-const WHY = 'قلال اللي بيلعبوا هالأرقام: الحظ نفسه متل أي ورقة، بس إذا ربحت بتتقاسم الجايزة مع ناس أقل.';
+const NOTE = 'الحظ نفسه متل أي ورقة. بس قلال بيلعبوا هالأرقام، فإذا ربحت بتتقاسم الجايزة مع ناس أقل.';
 
 let d1: TestD1;
 let api: ApiHarness;
@@ -52,6 +53,9 @@ const hold = (result: DrawResult, status: 'confirmed' | 'single_source' = 'confi
     confirmedAt: '2026-12-10T18:00:00Z',
   });
 
+/** The numbers on this account's home page. */
+const homePick = async (token: string) => ((await (await api.call('/v1/pick', { token })).json()) as { pick: NextPickDto | null }).pick;
+
 describe('POST /automation/pick', () => {
   it('goes to the admins and PICK_EMAILS only, and says the numbers are not luckier than others', async () => {
     await withPhone('ExponentPushToken[admin-phone]', { sub: '200', email: ADMIN_EMAIL });
@@ -62,18 +66,20 @@ describe('POST /automation/pick', () => {
     expect(api.push.sent.map((m) => m.to).sort()).toEqual(['ExponentPushToken[admin-phone]', PHONE]);
     expect(api.push.sent[0]).toMatchObject({
       title: 'أرقام مقترحة لسحب 2474',
-      body: `4 13 20 22 33 41\n${WHY}`,
+      body: `4 13 20 22 33 41\n${NOTE}`,
       data: { drawNumber: 2474 },
     });
   });
 
-  it("does not go to a password account that only claims somebody's email", async () => {
+  it("does not reach a password account that only claims somebody's email", async () => {
     api = await createApiHarness(d1, { PICK_EMAILS: 'claimed@example.com', PASSWORD_PEPPER: 'p'.repeat(32) });
     const signUp = { name: 'X', email: 'claimed@example.com', password: 'a long password 1', platform: 'android', acceptedPrivacy: true };
     const { token } = (await (await api.call('/v1/auth/signup', { method: 'POST', json: signUp })).json()) as { token: string };
     const res = await api.call('/v1/push-token', { method: 'POST', token, json: { pushToken: 'ExponentPushToken[claimed]' } });
     expect(res.status).toBe(200);
+    await hold({ ...DRAW_2473, drawDate: beirutDay(new Date()) });
     expect(await (await send(PICK, await api.github.token())).json()).toEqual({ sent: 0, alreadySent: false });
+    expect(await homePick(token)).toBeNull();
   });
 
   it('says how good the draw is, when the jackpot is known', async () => {
@@ -83,7 +89,7 @@ describe('POST /automation/pick', () => {
       [{ ...JACKPOT, level: 'good', paysBack: 52 }, 'سحب منيح، جايزته الكبيرة عالية: بالمعدّل بيرجع 52 ليرة من كل 100 بعد الضريبة.'],
     ] as const;
     for (const [i, [outlook]] of outlooks.entries()) await send({ ...PICK, drawNumber: 2474 + i, outlook });
-    expect(api.push.sent.map((m) => m.body)).toEqual(outlooks.map(([, text]) => `4 13 20 22 33 41\n${text}\n${WHY}`));
+    expect(api.push.sent.map((m) => m.body)).toEqual(outlooks.map(([, text]) => `4 13 20 22 33 41\n${text}\n${NOTE}`));
   });
 
   it('sends each draw once, then the next draw again', async () => {
@@ -97,7 +103,7 @@ describe('POST /automation/pick', () => {
     await send();
     await hold(DRAW_2474); // 1 6 7 13 37 41
     await send({ ...PICK, drawNumber: 2475, main: [1, 6, 7, 8, 9, 10] });
-    expect(api.push.sent[1]?.body).toBe(`1 6 7 8 9 10\nالمرة الماضية: 2 من 6 صح. ${WHY}`);
+    expect(api.push.sent[1]?.body).toBe(`1 6 7 8 9 10\nالمرة الماضية: 2 من 6 صح. ${NOTE}`);
   });
 
   it('refuses numbers for a draw that was already held', async () => {
@@ -143,6 +149,37 @@ describe('POST /automation/pick', () => {
       expect((await send(bad)).status).toBe(400);
     }
     expect(api.push.sent).toEqual([]);
+  });
+});
+
+describe('GET /v1/pick', () => {
+  it('shows the next numbers to the accounts that get the push, and to no other customer', async () => {
+    await hold({ ...DRAW_2473, drawDate: beirutDay(new Date()) }); // so the next one is still to come
+    await send();
+    const { token: admin } = await api.signIn({ sub: '200', email: ADMIN_EMAIL });
+    const { token: customer } = await api.signIn();
+    const shown = { drawTitle: 'سحب 2474', drawDay: expect.stringMatching(/^(الاثنين|الخميس) \d+\/\d+$/), main: [4, 13, 20, 22, 33, 41], note: NOTE };
+    expect([await homePick(friend), await homePick(admin), await homePick(customer)]).toEqual([shown, shown, null]);
+    expect((await api.call('/v1/pick')).status).toBe(401);
+  });
+
+  it('shows them from the morning they come until the draw, then waits for the next ones', async () => {
+    const c = services();
+    const user = (await c.resolve('userRepository').findByEmail(FRIEND)) as User;
+    const at = async (time: string) => {
+      const pick = await c.resolve('pickService').forUser(user, new Date(time));
+      return pick && `${pick.drawTitle}، ${pick.drawDay}`;
+    };
+    expect(await at('2026-12-07T18:00:00Z')).toBeNull();
+    await hold(DRAW_2473); // on Monday 7 December
+    expect(await at('2026-12-08T07:00:00Z')).toBeNull();
+    await send();
+    expect(await at('2026-12-10T17:29:00Z')).toBe('سحب 2474، الخميس 10/12');
+    expect(await at('2026-12-10T17:30:00Z')).toBeNull(); // 7:30 PM in Beirut
+    await hold(DRAW_2474);
+    expect(await at('2026-12-11T07:00:00Z')).toBeNull();
+    await send({ ...PICK, drawNumber: 2475 });
+    expect(await at('2026-12-11T08:10:00Z')).toBe('سحب 2475، الاثنين 14/12');
   });
 });
 
@@ -213,7 +250,8 @@ describe('GET /v1/admin/picks', () => {
 
   it('says when the numbers are late, from 12:30 on the day after a draw, and where to see why', async () => {
     const url = 'https://github.com/owner/loto/actions/workflows/suggestion.yml';
-    await hold(DRAW_2474); // on 10 December
+    await send();
+    await hold(DRAW_2474); // on 10 December: the numbers here are now the last draw's
     const picks = services().resolve('pickService');
     expect(await picks.late(new Date('2026-12-11T10:29:00Z'))).toBeNull();
     expect(await picks.late(new Date('2026-12-11T10:30:00Z'))).toEqual({ drawNumber: 2475, url });

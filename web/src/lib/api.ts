@@ -3,6 +3,7 @@
 import type {
   AuthConfigDto,
   ConfirmTicketInput,
+  NextPickDto,
   PicksDto,
   ScanOutcomeDto,
   SignInResult,
@@ -12,7 +13,17 @@ import type {
 } from '../../../backend/src/application/dto/api.dto';
 import type { ActivityEntry } from '../../../backend/src/infrastructure/models/activity.model';
 
-export type { AuthConfigDto, PicksDto, ScanOutcomeDto, SignInResult, TicketDetailDto, TicketSummaryDto, UserDto, ActivityEntry };
+export type {
+  AuthConfigDto,
+  NextPickDto,
+  PicksDto,
+  ScanOutcomeDto,
+  SignInResult,
+  TicketDetailDto,
+  TicketSummaryDto,
+  UserDto,
+  ActivityEntry,
+};
 
 export const API_URL = (import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8787').replace(/\/$/, '');
 const TOKEN_KEY = 'loto.session';
@@ -75,6 +86,8 @@ export const api = {
   logOut: () => request<{ ok: true }>('/v1/auth/logout', { method: 'POST' }),
   me: () => request<{ user: UserDto; scansToday: number; scanLimitPerDay: number }>('/v1/me'),
   updateMe: (patch: { name?: string }) => request<{ user: UserDto }>('/v1/me', { method: 'PATCH', json: patch }),
+  /** null for accounts that get no suggested numbers. */
+  nextPick: () => request<{ pick: NextPickDto | null }>('/v1/pick'),
 
   scan: (imageBase64: string) => request<ScanOutcomeDto>('/v1/scan', { method: 'POST', json: { imageBase64, mimeType: 'image/jpeg' } }),
   tickets: (before?: string) =>

@@ -1,17 +1,26 @@
 import type { PicksConfig } from '../../core/config';
 import type { Logger } from '../../core/logging';
-import { AMOUNT_UNKNOWN_AR, VERDICT_BADGE_AR, drawDayAr, formatLbp, pickPushAr } from '../../domain/display-ar';
+import {
+  AMOUNT_UNKNOWN_AR,
+  PICK_NOTE_AR,
+  VERDICT_BADGE_AR,
+  drawDayAr,
+  drawTitleAr,
+  formatLbp,
+  pickPushAr,
+} from '../../domain/display-ar';
 import { drawInstantUtc, nextRegularDrawDate } from '../../domain/schedule';
 import type { IPushSender } from '../../infrastructure/clients_interfaces/identity-push.interface';
 import type { StoredDraw } from '../../infrastructure/models/draw.model';
 import type { NextDrawPick, StoredPick } from '../../infrastructure/models/pick.model';
+import type { User } from '../../infrastructure/models/user.model';
 import type {
   IPickRepository,
   ISessionRepository,
   IUserRepository,
 } from '../../infrastructure/repositories_interfaces/api.repository.interface';
 import type { IDrawRepository } from '../../infrastructure/repositories_interfaces/draw.repository.interface';
-import type { PicksDto } from '../dto/api.dto';
+import type { NextPickDto, PicksDto } from '../dto/api.dto';
 import { ValidationError } from '../exceptions';
 import type { IActivityService, IPickService } from '../services_interfaces/api.services.interface';
 import type { IMatchingService } from '../services_interfaces/matching.service.interface';
@@ -33,7 +42,7 @@ const SHOWN = 100;
 /** GitHub makes the next pick at about 10:00 on the morning after a draw. From 12:30 on, it is late. */
 const LATE_AFTER_HOURS = 17;
 
-/** The predictor's numbers go to a few chosen phones only: customers must not take them for a forecast. */
+/** The predictor's numbers go to a few chosen accounts only: customers must not take them for a forecast. */
 export class PickService implements IPickService {
   constructor(private readonly d: PickDeps) {}
 
@@ -62,18 +71,25 @@ export class PickService implements IPickService {
     return { sent: reached.length, alreadySent: false };
   }
 
+  async forUser({ email, emailVerified }: User, now: Date): Promise<NextPickDto | null> {
+    if (!emailVerified || !this.d.config.emails.includes(email)) return null;
+    const { latest, pick } = await this.upcoming();
+    if (!latest || !pick) return null;
+    const date = this.dayOf(pick.drawNumber, latest);
+    if (now.getTime() >= drawInstantUtc(date).getTime()) return null;
+    return { drawTitle: drawTitleAr(pick.drawNumber, null), drawDay: drawDayAr(date), main: pick.main, note: PICK_NOTE_AR };
+  }
+
   async report(now: Date): Promise<PicksDto> {
     const [latest, picks] = await Promise.all([this.d.draws.latest(), this.d.picks.list(SHOWN)]);
     if (!latest) return { next: null, past: [], total: null };
     const held = latest.result.drawNumber;
     const pick = picks[0] && picks[0].drawNumber > held ? picks[0] : null;
     const next = pick?.drawNumber ?? held + 1;
-    let date = latest.result.drawDate;
-    for (let n = held; n < next; n++) date = nextRegularDrawDate(date, false);
     return {
       next: {
         drawNumber: next,
-        day: drawDayAr(date),
+        day: drawDayAr(this.dayOf(next, latest)),
         pick: pick && (await this.withNames(pick)),
         lateUrl: !pick && this.isLate(latest, now) ? this.runsUrl() : null,
       },
@@ -82,9 +98,22 @@ export class PickService implements IPickService {
   }
 
   async late(now: Date): Promise<{ drawNumber: number; url: string } | null> {
-    const [latest, [newest]] = await Promise.all([this.d.draws.latest(), this.d.picks.list(1)]);
-    if (!latest || (newest && newest.drawNumber > latest.result.drawNumber) || !this.isLate(latest, now)) return null;
+    const { latest, pick } = await this.upcoming();
+    if (!latest || pick || !this.isLate(latest, now)) return null;
     return { drawNumber: latest.result.drawNumber + 1, url: this.runsUrl() };
+  }
+
+  /** The last draw held, and the pick for a later one if it is here. */
+  private async upcoming(): Promise<{ latest: StoredDraw | null; pick: StoredPick | null }> {
+    const [latest, [newest]] = await Promise.all([this.d.draws.latest(), this.d.picks.list(1)]);
+    return { latest, pick: latest && newest && newest.drawNumber > latest.result.drawNumber ? newest : null };
+  }
+
+  /** The day of a draw after `latest`, going by the usual draw days. */
+  private dayOf(drawNumber: number, latest: StoredDraw): string {
+    let date = latest.result.drawDate;
+    for (let n = latest.result.drawNumber; n < drawNumber; n++) date = nextRegularDrawDate(date, false);
+    return date;
   }
 
   /** Whether the pick for the draw after this one should be here by now. */

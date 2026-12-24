@@ -186,9 +186,12 @@ const DRAW_OUTLOOK_AR: Record<DrawOutlook, string> = {
 };
 
 /**
- * The push with the predictor's numbers: ones that few people play. They win as often as any others, and it
- * must never sound otherwise. What changes is how many people share the prize, and how big the jackpot is.
+ * Goes with the predictor's numbers wherever they show. Few people play them, so fewer share the prize, but
+ * they win as often as any others, and it must never sound otherwise.
  */
+export const PICK_NOTE_AR = 'الحظ نفسه متل أي ورقة. بس قلال بيلعبوا هالأرقام، فإذا ربحت بتتقاسم الجايزة مع ناس أقل.';
+
+/** The push with the predictor's numbers, and how much their draw pays back. */
 export function pickPushAr(
   pick: { drawNumber: number; main: readonly number[]; outlook?: { level: DrawOutlook; paysBack: number } | undefined },
   matchedLastTime: number | null,
@@ -200,7 +203,7 @@ export function pickPushAr(
   const last = matchedLastTime === null ? '' : `المرة الماضية: ${matchedLastTime} من 6 صح. `;
   return {
     title: `أرقام مقترحة لسحب ${pick.drawNumber}`,
-    body: `${pick.main.join(' ')}\n${draw}${last}قلال اللي بيلعبوا هالأرقام: الحظ نفسه متل أي ورقة، بس إذا ربحت بتتقاسم الجايزة مع ناس أقل.`,
+    body: `${pick.main.join(' ')}\n${draw}${last}${PICK_NOTE_AR}`,
   };
 }
 

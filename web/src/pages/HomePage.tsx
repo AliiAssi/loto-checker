@@ -1,8 +1,9 @@
 import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Layout } from '../components/Layout';
+import { NextPick } from '../components/NextPick';
 import { TicketStubs } from '../components/TicketStubs';
-import { type ApiError, type TicketSummaryDto, api } from '../lib/api';
+import { type ApiError, type NextPickDto, type TicketSummaryDto, api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { photoToBase64 } from '../lib/image';
 
@@ -18,9 +19,11 @@ export function HomePage() {
   const [error, setError] = useState<string | null>(null);
   const [retake, setRetake] = useState<{ message: string; tips: string[] } | null>(null);
   const [recent, setRecent] = useState<TicketSummaryDto[] | null>(null);
+  const [pick, setPick] = useState<NextPickDto | null>(null);
 
   useEffect(() => {
     api.tickets().then((r) => setRecent(r.tickets.slice(0, 5)), () => setRecent([]));
+    api.nextPick().then((r) => setPick(r.pick), () => setPick(null));
   }, []);
 
   async function onPhoto(e: ChangeEvent<HTMLInputElement>) {
@@ -95,6 +98,8 @@ export function HomePage() {
         {recent === null ? <p className="muted">عم نجيب أوراقك…</p> : <TicketStubs tickets={recent} />}
         {recent && recent.length === 5 && <Link to="/history">كل أوراقي</Link>}
       </section>
+
+      {recent && pick && <NextPick pick={pick} />}
 
       {reading && (
         <div className="reading" role="status" aria-live="polite">

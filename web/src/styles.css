@@ -260,6 +260,22 @@ button.ball { font: inherit; font-weight: 700; cursor: pointer; }
 .prize .amount { font-weight: 700; }
 .zeed { font-size: var(--large); font-weight: 700; letter-spacing: 0.15em; direction: ltr; text-align: center; }
 
+/* ---- Suggested numbers ---------------------------------------------------------------- */
+
+.next-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--paper);
+  border-radius: var(--radius);
+  padding: 18px;
+}
+.next-pick .draw { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: 12px; }
+.next-pick .muted { font-size: var(--small); }
+/* All 6 on one line: on a narrow phone, the balls get smaller. */
+.next-pick .balls { flex-wrap: nowrap; gap: min(10px, 2%); }
+.next-pick .ball { min-width: 0; height: auto; aspect-ratio: 1; line-height: 1; }
+
 /* ---- History -------------------------------------------------------------------------- */
 
 .stub-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }

@@ -140,6 +140,18 @@ export interface ConfirmTicketInput {
   drawRange?: { from: number; to: number } | null;
 }
 
+/** GET /v1/pick: the predictor's numbers for the next draw, on the home page of the accounts that get the push. */
+export interface NextPickDto {
+  /** e.g. "سحب 2479" */
+  drawTitle: string;
+  /** e.g. "الاثنين 28/12", going by the usual draw days. */
+  drawDay: string;
+  /** 6 numbers, ascending. */
+  main: number[];
+  /** Always shown with them: they win as often as any others. */
+  note: string;
+}
+
 /** GET /v1/admin/picks: the predictor's numbers for the next draw, and how the earlier ones did. */
 export interface PicksDto {
   /** null before any draw is stored. */

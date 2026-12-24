@@ -88,7 +88,7 @@ export const envSchema = z.object({
   OPENROUTER_API_KEY: z.string().min(1).optional(),
   /** Comma-separated: these Google accounts get the admin role at sign-in. */
   ADMIN_EMAILS: z.string().default(''),
-  /** Comma-separated: these accounts get the predictor's numbers on their phones, like the admins. */
+  /** Comma-separated: these accounts get the predictor's numbers (a push, and on the home page), like the admins. */
   PICK_EMAILS: z.string().default(''),
   EXPO_ACCESS_TOKEN: z.string().min(1).optional(),
   /** Secret mixed into every password hash. Without it, email + password sign-in is off. */
@@ -142,7 +142,7 @@ export interface PicksConfig {
   /** "owner/repo/.github/workflows/file.yml@refs/heads/main" */
   workflow: string;
   repositoryId: string;
-  /** Lower-case: whose phones get them, the admins' included. */
+  /** Lower-case: which accounts get them, the admins' included. */
   emails: string[];
 }
 

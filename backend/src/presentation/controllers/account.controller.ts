@@ -43,6 +43,10 @@ export const accountController = new Hono<AppEnv>()
     const patch = parseOrThrow(updateMeSchema, await body(c));
     return c.json({ user: await c.var.container.resolve('accountService').update(authOf(c).user, patch) });
   })
+  /** GET /v1/pick: the predictor's numbers, for the home page. null for accounts that do not get them. */
+  .get('/pick', requireUser, async (c) => {
+    return c.json({ pick: await c.var.container.resolve('pickService').forUser(authOf(c).user, new Date()) });
+  })
   /** POST /v1/push-token: { pushToken: "ExponentPushToken[…]" | null } for this device. */
   .post('/push-token', requireUser, async (c) => {
     const { pushToken } = parseOrThrow(pushTokenSchema, await body(c));

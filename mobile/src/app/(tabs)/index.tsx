@@ -2,11 +2,12 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
+import { NextPick } from '@/components/NextPick';
 import { Text } from '@/components/Text';
 import { TicketList } from '@/components/TicketList';
 import { Button, Notice, OfflineMessage, Screen } from '@/components/ui';
 import { colors, fontSize } from '@/constants/theme';
-import { type ApiError, type TicketSummaryDto, api } from '@/lib/api';
+import { type ApiError, type NextPickDto, type TicketSummaryDto, api } from '@/lib/api';
 import { useScan } from '@/lib/scan';
 import { useLoadOnFocus } from '@/lib/useLoadOnFocus';
 
@@ -15,6 +16,7 @@ const RECENT = 3;
 export default function HomeScreen() {
   const { scan } = useScan();
   const [recent, setRecent] = useState<TicketSummaryDto[] | null>(null);
+  const [pick, setPick] = useState<NextPickDto | null>(null);
   const [offline, setOffline] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,6 +29,7 @@ export default function HomeScreen() {
       },
       (e: ApiError) => (e.offline ? setOffline(true) : setError(e.display)),
     );
+    api.nextPick().then((r) => setPick(r.pick), () => setPick(null));
   }, []);
   useLoadOnFocus(load);
 
@@ -67,6 +70,7 @@ export default function HomeScreen() {
       ) : (
         !error && <Text color={colors.muted}>عم نجيب أوراقك…</Text>
       )}
+      {recent && pick && <NextPick pick={pick} />}
     </Screen>
   );
 }

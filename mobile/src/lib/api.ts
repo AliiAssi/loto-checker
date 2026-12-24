@@ -5,6 +5,7 @@ import * as SecureStore from 'expo-secure-store';
 import type {
   AuthConfigDto,
   ConfirmTicketInput,
+  NextPickDto,
   ScanOutcomeDto,
   SignInResult,
   TicketDetailDto,
@@ -12,7 +13,7 @@ import type {
   UserDto,
 } from '../../../backend/src/application/dto/api.dto';
 
-export type { AuthConfigDto, ScanOutcomeDto, SignInResult, TicketDetailDto, TicketSummaryDto, UserDto };
+export type { AuthConfigDto, NextPickDto, ScanOutcomeDto, SignInResult, TicketDetailDto, TicketSummaryDto, UserDto };
 
 // Released apps and updates always use the live API, so a forgotten setting can't point them elsewhere.
 const LIVE_API_URL = 'https://ticket-checker-api.ticket-checker-backend.workers.dev';
@@ -100,6 +101,8 @@ export const api = {
   logOut: () => request<{ ok: true }>('/v1/auth/logout', { method: 'POST' }),
   me: () => request<{ user: UserDto; scansToday: number; scanLimitPerDay: number }>('/v1/me'),
   updateMe: (patch: { name?: string; notify?: boolean }) => request<{ user: UserDto }>('/v1/me', { method: 'PATCH', json: patch }),
+  /** null for accounts that get no suggested numbers. */
+  nextPick: () => request<{ pick: NextPickDto | null }>('/v1/pick'),
   setPushToken: (pushToken: string | null) => request<{ ok: true }>('/v1/push-token', { method: 'POST', json: { pushToken } }),
 
   /** Reading a photo can take ~20 s when a model is slow: allow up to a minute. */
